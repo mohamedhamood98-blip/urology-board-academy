@@ -362,4 +362,223 @@ BEGIN
 END
 $import_ch3$;
 
+
+
+-- Chapter 4: Outcomes Research — 10 newly authored single-best-answer MCQs.
+DO $import_ch4$
+DECLARE
+  v_chapter_id uuid;
+  q record;
+  c record;
+  v_question_id uuid;
+  v_choice_id uuid;
+  v_correct_choice_id uuid;
+  v_inserted integer := 0;
+BEGIN
+  SELECT ch.id INTO v_chapter_id
+  FROM public.chapters ch
+  JOIN public.books b ON b.id = ch.book_id
+  WHERE b.title = 'Campbell-Walsh Urology Eleventh Edition Review'
+    AND ch.chapter_number = 4
+  ORDER BY ch.sort_order
+  LIMIT 1;
+
+  IF v_chapter_id IS NULL THEN
+    RAISE EXCEPTION 'Campbell 11 Chapter 4 (Outcomes Research) was not found.';
+  END IF;
+
+  FOR q IN
+    SELECT * FROM jsonb_to_recordset($questions_ch4$
+    [
+      {
+        "topic":"Patient-reported outcomes",
+        "difficulty":"easy",
+        "question_text":"A clinical study evaluates urinary symptoms before and after treatment using a validated questionnaire completed directly by patients. What type of outcome is being measured?",
+        "explanation":"A patient-reported outcome (PRO) is a health outcome reported directly by the patient without interpretation by a clinician or another observer. Symptom and quality-of-life questionnaires are common PRO measures in urology.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Patient-reported outcome","is_correct":true,"sort_order":1},
+          {"choice_label":"B","choice_text":"Clinician-reported outcome","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"Laboratory surrogate endpoint","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Administrative utilization measure","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Blinded radiologic endpoint","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Randomized controlled trials",
+        "difficulty":"moderate",
+        "question_text":"In a randomized trial comparing two treatments for localized prostate cancer, several participants assigned to surgery later receive radiotherapy. Which analysis best preserves the prognostic balance created by randomization?",
+        "explanation":"Intention-to-treat analysis evaluates participants in the groups to which they were originally randomized, regardless of treatment received or crossover. This preserves the benefits of randomization and estimates the effect of assignment to the treatment strategy.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Per-protocol analysis only","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"As-treated analysis only","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"Intention-to-treat analysis","is_correct":true,"sort_order":3},
+          {"choice_label":"D","choice_text":"Complete-case analysis excluding crossovers","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Historical-control analysis","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Confounding",
+        "difficulty":"moderate",
+        "question_text":"An observational study finds that men receiving a particular treatment have worse survival. The treated group also has substantially more advanced disease at baseline. Which concept most directly threatens the causal interpretation of this association?",
+        "explanation":"Baseline disease severity is associated with both treatment selection and survival, so it can confound the observed association. Randomization, restriction, stratification, or appropriate adjustment may reduce confounding, depending on the study design and data.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Confounding by indication","is_correct":true,"sort_order":1},
+          {"choice_label":"B","choice_text":"Observer expectancy alone","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"Random measurement error","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Publication bias","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Lead-time bias","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Time-to-event analysis",
+        "difficulty":"moderate",
+        "question_text":"In a study of time to biochemical recurrence after prostatectomy, a participant has no recurrence when the study ends and is then lost to follow-up. How is this participant's observation generally handled in a Kaplan–Meier analysis?",
+        "explanation":"The participant is censored at the last time known to be recurrence-free. Censoring contributes information up to that time without being counted as an event; valid interpretation relies on assumptions about the censoring process.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Counted as a recurrence on the final study date","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"Censored at the last known recurrence-free time","is_correct":true,"sort_order":2},
+          {"choice_label":"C","choice_text":"Excluded from all risk sets from baseline","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Assigned the median event time","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Counted as disease-specific death","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Number needed to treat",
+        "difficulty":"moderate",
+        "question_text":"In a randomized trial, the 2-year event risk is 20% in the control group and 10% in the treatment group. What is the number needed to treat (NNT) over 2 years to prevent one event?",
+        "explanation":"The absolute risk reduction is 0.20 − 0.10 = 0.10. NNT is the reciprocal of the absolute risk reduction: 1/0.10 = 10 patients treated over the specified 2-year period to prevent one event.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"5","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"8","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"10","is_correct":true,"sort_order":3},
+          {"choice_label":"D","choice_text":"15","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"20","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Quality-adjusted life years",
+        "difficulty":"moderate",
+        "question_text":"A health-economic analysis compares two treatments by combining duration of survival with a preference-based measure of health-related quality of life. Which outcome measure is being used?",
+        "explanation":"A quality-adjusted life year (QALY) combines length of life with a health-state utility weight. One year in perfect health is conventionally valued as 1 QALY; time in less-than-perfect health contributes proportionally fewer QALYs.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Disease-free survival rate","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"Quality-adjusted life year","is_correct":true,"sort_order":2},
+          {"choice_label":"C","choice_text":"Relative risk reduction","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Standardized mortality ratio","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Number needed to harm","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Minimal clinically important difference",
+        "difficulty":"moderate",
+        "question_text":"A study reports a statistically significant improvement in a urinary symptom score after an intervention. Which additional concept helps determine whether the magnitude of improvement is meaningful to patients?",
+        "explanation":"The minimal clinically important difference (MCID) is the smallest change in an outcome measure that patients perceive as important, which may justify a change in management. Statistical significance alone does not establish clinical importance.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Minimal clinically important difference","is_correct":true,"sort_order":1},
+          {"choice_label":"B","choice_text":"Type I error threshold","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"Allocation concealment","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Incidence density","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Diagnostic likelihood ratio","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Noninferiority trials",
+        "difficulty":"difficult",
+        "question_text":"A noninferiority trial compares a new minimally invasive procedure with an established operation. Which statement best describes the purpose of the prespecified noninferiority margin?",
+        "explanation":"The noninferiority margin is the largest clinically acceptable loss of efficacy of the new treatment relative to the standard. It must be justified clinically and specified before examining trial results; the confidence interval is then assessed against this margin.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"The smallest detectable difference between two measurements","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"The largest acceptable reduction in efficacy of the new treatment","is_correct":true,"sort_order":2},
+          {"choice_label":"C","choice_text":"The probability of a false-positive superiority result","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"The proportion of participants lost to follow-up","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"The expected treatment effect used to calculate standard deviation","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Composite endpoints",
+        "difficulty":"moderate",
+        "question_text":"A clinical trial defines its primary endpoint as the first occurrence of disease progression, hospitalization, or death. What is this type of endpoint called?",
+        "explanation":"A composite endpoint combines multiple distinct clinical events into one outcome. Interpretation requires examining the individual components because a treatment effect may be driven mainly by a more frequent or less clinically important component.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Surrogate endpoint","is_correct":false,"sort_order":1},
+          {"choice_label":"B","choice_text":"Composite endpoint","is_correct":true,"sort_order":2},
+          {"choice_label":"C","choice_text":"Competing-risk adjustment","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Per-protocol endpoint","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Historical endpoint","is_correct":false,"sort_order":5}
+        ]
+      },
+      {
+        "topic":"Selection bias",
+        "difficulty":"difficult",
+        "question_text":"A retrospective study of postoperative continence includes only patients who returned for long-term follow-up. Patients with poor outcomes are less likely to return than patients who are continent. Which bias is most likely to distort the estimated continence rate?",
+        "explanation":"This is selection bias due to differential loss to follow-up. If the probability of being observed is related to outcome, the analyzed cohort may not represent the original population and the continence rate may be overestimated.",
+        "reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 4: Outcomes Research",
+        "choices":[
+          {"choice_label":"A","choice_text":"Selection bias from differential follow-up","is_correct":true,"sort_order":1},
+          {"choice_label":"B","choice_text":"Lead-time bias from earlier diagnosis","is_correct":false,"sort_order":2},
+          {"choice_label":"C","choice_text":"Recall bias in exposure reporting","is_correct":false,"sort_order":3},
+          {"choice_label":"D","choice_text":"Ecological fallacy","is_correct":false,"sort_order":4},
+          {"choice_label":"E","choice_text":"Regression to the mean","is_correct":false,"sort_order":5}
+        ]
+      }
+    ]
+    $questions_ch4$::jsonb)
+    AS x(topic text, difficulty text, question_text text, explanation text, reference_text text, choices jsonb)
+  LOOP
+    IF EXISTS (
+      SELECT 1 FROM public.questions
+      WHERE chapter_id = v_chapter_id AND question_text = q.question_text
+    ) THEN
+      CONTINUE;
+    END IF;
+
+    INSERT INTO public.questions
+      (id, chapter_id, topic, difficulty, question_text, explanation, reference_text, is_published)
+    VALUES
+      (gen_random_uuid(), v_chapter_id, q.topic, q.difficulty, q.question_text,
+       q.explanation, q.reference_text, true)
+    RETURNING id INTO v_question_id;
+
+    v_correct_choice_id := NULL;
+    FOR c IN
+      SELECT * FROM jsonb_to_recordset(q.choices)
+      AS y(choice_label text, choice_text text, is_correct boolean, sort_order integer)
+    LOOP
+      INSERT INTO public.answer_choices
+        (id, question_id, choice_label, choice_text, sort_order)
+      VALUES
+        (gen_random_uuid(), v_question_id, c.choice_label, c.choice_text, c.sort_order)
+      RETURNING id INTO v_choice_id;
+
+      IF c.is_correct THEN
+        IF v_correct_choice_id IS NOT NULL THEN
+          RAISE EXCEPTION 'Question has multiple correct answers: %', q.question_text;
+        END IF;
+        v_correct_choice_id := v_choice_id;
+      END IF;
+    END LOOP;
+
+    IF v_correct_choice_id IS NULL THEN
+      RAISE EXCEPTION 'Question has no correct answer: %', q.question_text;
+    END IF;
+
+    INSERT INTO public.question_keys(question_id, correct_choice_id, explanation)
+    VALUES(v_question_id, v_correct_choice_id, q.explanation);
+    v_inserted := v_inserted + 1;
+  END LOOP;
+
+  RAISE NOTICE 'New Chapter 4 MCQs inserted: %', v_inserted;
+END
+$import_ch4$;
+
+
 COMMIT;
