@@ -151,11 +151,6 @@ async function loadChapterQuestions(chapterId,title){
    if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
    const feedback=Array.isArray(result)?result[0]:result;
    if(!feedback){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
-   const {error:saveError}=await db.from("daily_question_activity").upsert(
-    {user_id:studentUser.id,question_id:q.id,is_correct:feedback.is_correct,activity_date:baghdadDate()},
-    {onConflict:"user_id,question_id,activity_date"}
-   );
-   if(saveError){submit.disabled=false;message(status,"Answer checked, but activity could not be saved: "+saveError.message,true);return}
    completedIds.add(q.id);
    const correct=el("div","item",feedback.is_correct?"Correct ✓":"Incorrect ✗");
    correct.style.background=feedback.is_correct?"#e8f7ee":"#fff1f0";
