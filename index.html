@@ -102,6 +102,17 @@ header{position:relative;padding:22px 64px}
 .view-back:hover{background:var(--soft)}
 .view-back .back-arrow{font-size:20px;line-height:1}
 
+
+/* Source picker on the landing dashboard */
+.source-picker{margin:18px 0 22px}
+.source-picker h3{margin:0 0 5px}
+.source-picker-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;margin-top:13px}
+.source-card{display:flex;flex-direction:column;justify-content:space-between;min-height:116px;width:100%;margin:0;padding:19px;text-align:left;background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:15px;box-shadow:0 3px 12px #0000000d;transition:transform .15s,border-color .15s}
+.source-card:hover{transform:translateY(-2px);border-color:#087e8b}
+.source-card .source-name{font-size:19px;font-weight:800;line-height:1.3}
+.source-card .source-hint{font-size:13px;color:var(--muted);margin-top:10px}
+.source-card .source-arrow{align-self:flex-end;color:#087e8b;font-size:22px}
+
 </style>
 </head>
 <body>
@@ -210,6 +221,24 @@ async function showHomeDashboard(){
  const adminBtn=el("button","secondary","Admin Dashboard");adminBtn.onclick=showAdmin;
  [libraryBtn,dailyBtn,markedBtn,adminBtn].forEach(b=>nav.append(b));
  hero.append(nav);root.append(hero);
+ const sourcePicker=el("section","source-picker");
+ sourcePicker.append(el("h3","","Choose your study source"),el("p","muted","Select a book or question source to open its chapters."));
+ const sourceGrid=el("div","source-picker-grid");
+ const {data:sourceBooks,error:sourceError}=await db.from("books").select("id,title,author,edition").eq("is_published",true).order("title");
+ if(sourceError){sourcePicker.append(el("p","muted","Sources could not be loaded: "+sourceError.message))}
+ else if(!sourceBooks?.length){sourcePicker.append(el("p","muted","No published sources are available yet."))}
+ else sourceBooks.forEach(book=>{
+  const tile=el("button","source-card");
+  const name=el("span","source-name",book.title);
+  const meta=[book.author,book.edition].filter(Boolean).join(" · ");
+  const hint=el("span","source-hint",meta||"Open chapters");
+  const arrow=el("span","source-arrow","→");arrow.setAttribute("aria-hidden","true");
+  tile.append(name,hint,arrow);
+  tile.setAttribute("aria-label","Open chapters for "+book.title);
+  tile.onclick=()=>loadChapters(book.id,book.title);
+  sourceGrid.append(tile);
+ });
+ sourcePicker.append(sourceGrid);root.append(sourcePicker);
  const searchTile=el("div","dashboard-tile");searchTile.append(el("h3","","Instant Question Search"),el("p","muted","Search question stems and topics across the Campbell question bank."));
  const search=el("input");search.type="search";search.placeholder="Search all questions...";
  const results=el("div","search-results");searchTile.append(search,results);
