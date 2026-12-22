@@ -41,5 +41,3 @@ WHERE b.title='Campbell-Walsh Urology Eleventh Edition Review' AND ch.chapter_nu
 GROUP BY ch.chapter_number,ch.title ORDER BY ch.chapter_number;
 
 COMMIT;
-
-COMMIT;
