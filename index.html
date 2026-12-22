@@ -139,25 +139,35 @@ async function loadChapterQuestions(chapterId,title){
    group.append(option);
   });
   box.append(group);
-  const submit=el("button","",completedIds.has(q.id)?"Completed today ✓":"Submit answer");
-  submit.disabled=completedIds.has(q.id);
-  const status=el("p","status",completedIds.has(q.id)?"This question is already counted for today.":"");
+  const submit=el("button","",completedIds.has(q.id)?"Review / submit again":"Submit answer");
+  const status=el("p","status",completedIds.has(q.id)?"Already counted in today's target. You may review your answer.":"");
   submit.onclick=async()=>{
    const selected=group.querySelector('input[name="'+radioName+'"]:checked');
    if(!selected){message(status,"Please select an answer first.",true);return}
    if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
    if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title));return}
-   submit.disabled=true;message(status,"Saving your attempt...");
+   submit.disabled=true;message(status,"Checking your answer securely...");
+   const {data:result,error:checkError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});
+   if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
+   const feedback=Array.isArray(result)?result[0]:result;
+   if(!feedback){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
    const {error:saveError}=await db.from("daily_question_activity").upsert(
-    {user_id:studentUser.id,question_id:q.id,is_correct:null,activity_date:baghdadDate()},
-    {onConflict:"user_id,question_id,activity_date",ignoreDuplicates:true}
+    {user_id:studentUser.id,question_id:q.id,is_correct:feedback.is_correct,activity_date:baghdadDate()},
+    {onConflict:"user_id,question_id,activity_date"}
    );
-   if(saveError){submit.disabled=false;message(status,"Could not save: "+saveError.message,true);return}
+   if(saveError){submit.disabled=false;message(status,"Answer checked, but activity could not be saved: "+saveError.message,true);return}
    completedIds.add(q.id);
+   const correct=el("div","item",feedback.is_correct?"Correct ✓":"Incorrect ✗");
+   correct.style.background=feedback.is_correct?"#e8f7ee":"#fff1f0";
+   const answer=el("p","", "Correct answer: "+feedback.correct_choice_label+". "+feedback.correct_choice_text);
+   const explanation=el("p","",feedback.explanation||"No explanation has been added yet.");
+   box.append(correct,answer,explanation);
    group.querySelectorAll("input").forEach(input=>input.disabled=true);
-   submit.textContent="Completed today ✓";message(status,"Attempt recorded. Your daily MCQ counter has been updated.");
+   submit.textContent="Completed today ✓";
+   submit.disabled=true;
+   message(status,"Your answer has been checked. This question counts once toward today's target.");
   };
-  box.append(submit,status,el("p","muted","Correct answers and explanations will appear when secure answer-checking is enabled."));
+  box.append(submit,status);
   content.append(box);
  }
  const back=el("button","secondary","Back to chapters");
