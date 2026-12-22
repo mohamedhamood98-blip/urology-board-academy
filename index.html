@@ -17,6 +17,7 @@ label{font-weight:bold;font-size:14px}.muted{color:#64748b}.status{margin:10px 0
 .option{display:block;padding:12px;margin:8px 0;background:#f4f7fb;border:1px solid #dbe3ec;border-radius:8px;cursor:pointer}
 .option input{width:auto;margin:0 8px 0 0}.hidden{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.stat{background:#eaf4f6;padding:16px;border-radius:10px}.stat strong{display:block;font-size:25px;color:#087e8b;margin-top:6px}.progress{height:12px;background:#e2e8f0;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:#087e8b;width:0}footer{text-align:center;padding:22px;color:#64748b}
+.part-section{border:1px solid #dbe3ec;border-radius:12px;margin:14px 0;overflow:hidden}.part-heading{background:#eaf4f6;padding:13px 15px;margin:0;color:#102a43}.chapter-list{padding:8px 14px}.chapter-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #edf1f5;padding:10px 0}.chapter-row:last-child{border-bottom:0}.chapter-row h4{margin:0 0 4px;font-size:15px}.chapter-row p{margin:0;font-size:13px}.chapter-search{margin:12px 0 16px}.count-label{font-size:13px;color:#64748b;margin:4px 0 10px}
 </style>
 </head>
 <body>
@@ -40,7 +41,48 @@ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
 async function showLibrary(){leaveStudyArea();content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
-async function loadChapters(bookId,title){activeBookId=bookId;content.replaceChildren(el("h2","",title+" — Chapters"));const {data,error}=await db.from("chapters").select("id,chapter_number,title,description").eq("book_id",bookId).eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length)content.append(el("p","muted","No published chapters available yet."));(data||[]).forEach(c=>{const box=el("div","item");box.append(el("h3","","Chapter "+c.chapter_number+": "+c.title),el("p","muted",c.description||""));const btn=el("button","","Practice questions");btn.onclick=()=>loadChapterQuestions(c.id,c.title);box.append(btn);content.append(box)});const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back)}
+function renderChapterGroups(chapters, onChoose){
+ const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
+ const count=el("p","count-label",chapters.length+" chapters");
+ const list=el("div","");
+ const render=()=>{
+  list.replaceChildren();
+  const term=search.value.trim().toLowerCase();
+  const filtered=chapters.filter(c=>String(c.chapter_number).includes(term)||c.title.toLowerCase().includes(term)||(c.part_title||"").toLowerCase().includes(term)||(c.part_number||"").toLowerCase()===term);
+  count.textContent=filtered.length+" of "+chapters.length+" chapters";
+  if(!filtered.length){list.append(el("p","muted","No chapters match your search."));return}
+  const groups=new Map();
+  filtered.forEach(c=>{const key=(c.part_number||"Other")+"|"+(c.part_title||"Uncategorized");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)});
+  groups.forEach((items,key)=>{
+   const [partNo,partTitle]=key.split("|");
+   const section=el("section","part-section");
+   section.append(el("h3","part-heading","Part "+partNo+" — "+partTitle+" ("+items.length+")"));
+   const rows=el("div","chapter-list");
+   items.forEach(c=>{
+    const row=el("div","chapter-row");
+    const info=el("div","");
+    info.append(el("h4","","Chapter "+c.chapter_number+": "+c.title));
+    if(c.description)info.append(el("p","muted",c.description));
+    const btn=el("button","","Open");
+    btn.onclick=()=>onChoose(c);
+    row.append(info,btn);rows.append(row);
+   });
+   section.append(rows);list.append(section);
+  });
+ };
+ search.addEventListener("input",render);render();
+ return {search,count,list};
+}
+async function loadChapters(bookId,title){
+ activeBookId=bookId;
+ content.replaceChildren(el("h2","",title+" — Chapters"),el("p","muted","Browse all chapters grouped by Campbell part, or search by number and title."));
+ const {data,error}=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");
+ if(error){content.append(el("p","",error.message));return}
+ if(!data?.length){content.append(el("p","muted","No published chapters available yet."));return}
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title));
+ content.append(ui.search,ui.count,ui.list);
+ const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back);
+}
 
 function baghdadDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function fmtMinutes(seconds){const m=Math.floor((seconds||0)/60);return Math.floor(m/60)+"h "+(m%60)+"m"}
@@ -111,7 +153,15 @@ async function showStudyDashboard(){
  const logout=el("button","secondary","Sign out");logout.onclick=async()=>{if(activeStudySession){message(timerStatus,"Pause and save your active session before signing out.",true);return}await db.auth.signOut();studentUser=null;showStudentLogin()};
  content.append(goalBox,timer,el("p","muted","A question is counted once per user per Baghdad calendar day. Repeated attempts do not increase the daily MCQ total."),logout);
 }
-async function showQuestionBank(){enterStudyArea();content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a published chapter to browse its questions."));const {data,error}=await db.from("chapters").select("id,chapter_number,title").eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published chapters available."));return}data.forEach(c=>{const b=el("button","","Chapter "+c.chapter_number+": "+c.title);b.onclick=()=>loadChapterQuestions(c.id,c.title);content.append(b)})}
+async function showQuestionBank(){
+ enterStudyArea();
+ content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a chapter from the complete Campbell 11 index."));
+ const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
+ if(error){content.append(el("p","",error.message));return}
+ if(!data?.length){content.append(el("p","muted","No published chapters available."));return}
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title));
+ content.append(ui.search,ui.count,ui.list);
+}
 async function loadChapterQuestions(chapterId,title){
  enterStudyArea();activeChapterId=chapterId;
  content.replaceChildren(el("h2","",title+" — MCQs"));
