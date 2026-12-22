@@ -54,12 +54,31 @@ body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
 .bookmark-toggle{background:#526579;margin-top:12px;min-width:48px}
 .bookmark-toggle.saved{background:#d69e2e;color:#172b4d}
 
+
+/* Mastery dashboard additions */
+#homeDashboard{max-width:900px;margin:0 auto}
+.hero-card{background:linear-gradient(135deg,#152a48,#203b61);color:#f7fbff;border-radius:20px;padding:22px;margin-bottom:18px}
+.hero-card h2{color:#fff;font-size:27px;margin:0 0 8px}
+.hero-card p{color:#c7d6e8;margin:0}
+.dashboard-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dashboard-tile{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:17px;margin:10px 0}
+.dashboard-tile h3{margin:0 0 8px}
+.dashboard-value{font-size:26px;font-weight:800;color:#3984ee}
+.part-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:17px;margin:14px 0}
+.part-card h3{margin:0 0 7px}
+.part-meta{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:13px;margin:8px 0}
+.part-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.part-actions button{margin:0}
+.search-results{margin-top:12px}
+.search-result{padding:13px;border:1px solid var(--border);border-radius:12px;margin:8px 0;background:var(--surface)}
+@media(max-width:520px){.dashboard-grid{grid-template-columns:1fr}.hero-card{padding:18px}.dashboard-value{font-size:23px}}
+
 </style>
 </head>
 <body>
 <header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
 <main>
-<section id="welcomePanel" class="panel">
+<section id="welcomePanel" class="panel" style="display:none">
 <h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
 <div class="row"><button onclick="testConnection()">Test Database Connection</button><button class="secondary" onclick="showLibrary()">Medical Library</button><button class="secondary" onclick="showQuestionBank()">Question Bank</button><button class="secondary" onclick="showStudyDashboard()">Study Dashboard</button><button class="secondary" onclick="showAdmin()">Admin Dashboard</button></div>
 <div id="connection" class="status muted">Database: Not tested</div>
@@ -130,7 +149,166 @@ let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activ
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
-async function showLibrary(){setWelcomeVisible(true);leaveStudyArea();content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async 
+async function showHomeDashboard(){
+ setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
+ content.replaceChildren();
+ const root=el("div","","");root.id="homeDashboard";
+ const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
+ const hero=el("div","hero-card");
+ hero.append(el("h2","","Urology Board Academy"),el("p","",studentUser?.email||"Board preparation dashboard"));
+ const nav=el("div","dashboard-grid");
+ const libraryBtn=el("button","","Medical Library");libraryBtn.onclick=showLibrary;
+ const dailyBtn=el("button","secondary","Daily Study Dashboard");dailyBtn.onclick=showStudyDashboard;
+ const markedBtn=el("button","secondary","★ Marked Questions ("+getBookmarks().length+")");markedBtn.onclick=showBookmarkedQuestions;
+ const adminBtn=el("button","secondary","Admin Dashboard");adminBtn.onclick=showAdmin;
+ [libraryBtn,dailyBtn,markedBtn,adminBtn].forEach(b=>nav.append(b));
+ hero.append(nav);root.append(hero);
+ const searchTile=el("div","dashboard-tile");searchTile.append(el("h3","","Instant Question Search"),el("p","muted","Search question stems and topics across the Campbell question bank."));
+ const search=el("input");search.type="search";search.placeholder="Search all questions...";
+ const results=el("div","search-results");searchTile.append(search,results);
+ let searchTimer=null;
+ search.addEventListener("input",()=>{
+  clearTimeout(searchTimer);searchTimer=setTimeout(async()=>{
+   const term=search.value.trim();results.replaceChildren();
+   if(term.length<3){if(term)results.append(el("p","muted","Enter at least 3 characters."));return}
+   const {data,error}=await db.from("questions").select("id,chapter_id,question_text,topic,chapters!inner(chapter_number,title,part_number,part_title)").eq("is_published",true).or("question_text.ilike.%"+term+"%,topic.ilike.%"+term+"%").limit(30);
+   if(error){results.append(el("p","status",error.message));return}
+   if(!data?.length){results.append(el("p","muted","No matching questions found."));return}
+   data.forEach(q=>{
+    const card=el("div","search-result");
+    card.append(el("p","muted","Part "+(q.chapters?.part_number||"—")+" · Chapter "+q.chapters?.chapter_number+" — "+(q.chapters?.title||"")),el("p","",q.question_text));
+    const open=el("button","","Open question");open.onclick=()=>loadChapterQuestions(q.chapter_id,q.chapters?.title||"Chapter",q.id);
+    card.append(open);results.append(card);
+   });
+  },350);
+ });
+ root.append(searchTile);
+ const statsTile=el("div","dashboard-tile");statsTile.append(el("h3","","Overall Performance"));
+ if(studentUser){
+  const {data:activity,error}=await db.from("daily_question_activity").select("question_id,is_correct").eq("user_id",studentUser.id);
+  if(error){statsTile.append(el("p","muted","Performance data unavailable: "+error.message))}
+  else{
+   const attempts=activity||[], unique=new Set(attempts.map(x=>x.question_id)).size;
+   const correct=attempts.filter(x=>x.is_correct).length;
+   const accuracy=attempts.length?Math.round(correct/attempts.length*100):0;
+   const values=el("div","dashboard-grid");
+   [[ "Questions attempted",unique ],["Answer accuracy",accuracy+"%"]].forEach(([label,value])=>{
+    const box=el("div","stat");box.append(el("span","muted",label),el("strong","",String(value)));values.append(box)
+   });
+   statsTile.append(values);
+  }
+ }else{
+  const login=el("button","","Sign in to view your performance");login.onclick=showStudentLogin;statsTile.append(login);
+ }
+ root.append(statsTile);
+ const partsTile=el("div","dashboard-tile");partsTile.append(el("h3","","All Parts"),el("p","muted","Progress across the published Campbell chapters."));
+ const {data:books,error:bookError}=await db.from("books").select("id,title").eq("is_published",true).order("title");
+ if(bookError){partsTile.append(el("p","",bookError.message))}
+ else{
+  for(const book of (books||[])){
+   const {data:chapters,error:chapterError}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("book_id",book.id).eq("is_published",true).order("sort_order");
+   if(chapterError)continue;
+   const chapterIds=(chapters||[]).map(c=>c.id);
+   const {data:questions}=chapterIds.length?await db.from("questions").select("id,chapter_id").eq("is_published",true).in("chapter_id",chapterIds):{data:[]};
+   const qRows=questions||[];
+   let activity=[];
+   if(studentUser&&qRows.length){
+    const qids=qRows.map(q=>q.id);
+    const {data:a}=await db.from("daily_question_activity").select("question_id,is_correct").eq("user_id",studentUser.id).in("question_id",qids);
+    activity=a||[];
+   }
+   const groups=new Map();
+   (chapters||[]).forEach(c=>{const key=(c.part_number||"Other")+"|"+(c.part_title||"Uncategorized");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)});
+   partsTile.append(el("h4","",book.title+" · "+qRows.length+" questions"));
+   groups.forEach((items,key)=>{
+    const [partNo,partTitle]=key.split("|");
+    const ids=new Set(items.map(c=>c.id));const partQs=qRows.filter(q=>ids.has(q.chapter_id));
+    const partQids=new Set(partQs.map(q=>q.id));
+    const doneIds=new Set(activity.filter(a=>partQids.has(a.question_id)).map(a=>a.question_id));
+    const pct=partQs.length?Math.round(doneIds.size/partQs.length*100):0;
+    const card=el("div","part-card");
+    card.append(el("h3","","Part "+partNo+" — "+partTitle));
+    const meta=el("div","part-meta");meta.append(el("span","",items.length+" Chapters"),el("span","",doneIds.size+" / "+partQs.length+" Questions"));card.append(meta);
+    const bar=el("div","progress");const fill=el("span");fill.style.width=pct+"%";bar.append(fill);card.append(bar);
+    const pctLabel=el("p","muted",pct+"% completed");card.append(pctLabel);
+    const chapterList=el("div","");
+    items.forEach(c=>{
+     const row=el("div","chapter-row");const info=el("div","");
+     const cq=qRows.filter(q=>q.chapter_id===c.id);const cqids=new Set(cq.map(q=>q.id));const cDone=new Set(activity.filter(a=>cqids.has(a.question_id)).map(a=>a.question_id)).size;
+     info.append(el("h4","","Chapter "+c.chapter_number+": "+c.title),el("p","muted",cDone+" / "+cq.length+" questions completed"));
+     const open=el("button","secondary","Open");open.onclick=()=>loadChapterQuestions(c.id,c.title);
+     row.append(info,open);chapterList.append(row);
+    });
+    const actions=el("div","part-actions");
+    const exam=el("button","","Exam Mode");exam.onclick=()=>loadPartExam(items,partTitle);
+    const reset=el("button","danger","Reset Part");reset.onclick=async()=>{
+     if(!studentUser){showStudentLogin();return}
+     if(!confirm("Reset all your recorded answers and progress in Part "+partNo+"? This cannot be undone."))return;
+     const ids=partQs.map(q=>q.id);
+     for(let i=0;i<ids.length;i+=150){
+      const {error}=await db.from("daily_question_activity").delete().eq("user_id",studentUser.id).in("question_id",ids.slice(i,i+150));
+      if(error){alert("Could not reset this part: "+error.message);return}
+     }
+     showHomeDashboard();
+    };
+    actions.append(exam,reset);
+    const toggle=el("button","secondary","Show Chapters");toggle.onclick=()=>{chapterList.classList.toggle("hidden");toggle.textContent=chapterList.classList.contains("hidden")?"Show Chapters":"Hide Chapters"};
+    chapterList.classList.add("hidden");
+    card.append(actions,toggle,chapterList);partsTile.append(card);
+   });
+  }
+ }
+ root.append(partsTile);content.append(root);
+}
+async function loadPartExam(chapters,partTitle){
+ if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
+ if(!studentUser){showStudentLogin();return}
+ const ids=chapters.map(c=>c.id);
+ const {data:all,error}=await db.from("questions").select("id,chapter_id,question_text,explanation").eq("is_published",true).in("chapter_id",ids);
+ if(error||!all?.length){alert(error?.message||"No questions available in this part.");return}
+ const selected=all.slice().sort(()=>Math.random()-.5).slice(0,Math.min(25,all.length));
+ enterStudyArea();setWelcomeVisible(false);hideCurrentBookmark();
+ let index=0,score=0,answered=0,locked=false;
+ const root=el("div","mcq-shell");const heading=el("h2","","Exam Mode · "+partTitle);
+ const info=el("p","muted","25-question maximum · Feedback is shown at the end.");
+ const qline=el("h3","mcq-question","");const options=el("div","");const status=el("p","status","");
+ const progress=el("div","mcq-progress"),fill=el("span");progress.append(fill);
+ const nav=el("div","mcq-navigation");const submit=el("button","","Submit answer"),next=el("button","secondary","Next");
+ const back=el("button","secondary","Exit exam");back.onclick=()=>showHomeDashboard();
+ nav.append(submit,next);next.classList.add("hidden");
+ root.append(heading,info,progress,qline,options,status,nav,back);content.replaceChildren(root);
+ async function render(){
+  locked=false;const q=selected[index];fill.style.width=((index+1)/selected.length*100)+"%";
+  info.textContent="Question "+(index+1)+" of "+selected.length+" · "+answered+" answered";
+  qline.textContent=q.question_text;options.replaceChildren();status.textContent="";
+  const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
+  if(choiceError){message(status,choiceError.message,true);return}
+  const group=el("div","");
+  choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="examAnswer";radio.value=c.id;label.append(radio,document.createTextNode(c.choice_label+". "+c.choice_text));group.append(label)});
+  options.append(group);submit.classList.remove("hidden");next.classList.add("hidden");submit.disabled=false;
+  submit.onclick=async()=>{
+   const chosen=group.querySelector('input:checked');if(!chosen){message(status,"Select an answer.");return}
+   submit.disabled=true;
+   const {data:res,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:chosen.value});
+   const row=Array.isArray(res)?res[0]:res;
+   if(rpcError||!row){submit.disabled=false;message(status,rpcError?.message||"Could not check answer.",true);return}
+   if(row.is_correct)score++;answered++;locked=true;
+   group.querySelectorAll("input").forEach(x=>x.disabled=true);
+   message(status,"Answer recorded. Continue to the next question.");
+   submit.classList.add("hidden");next.classList.remove("hidden");
+   next.textContent=index===selected.length-1?"Finish exam":"Next question";
+  };
+  next.onclick=()=>{
+   if(index<selected.length-1){index++;render();return}
+   content.replaceChildren(el("h2","","Exam Results · "+partTitle),el("div","stat","Score: "+score+" / "+answered+" ("+(answered?Math.round(score/answered*100):0)+"%)"),el("p","muted","Unanswered questions: "+(selected.length-answered)));
+   const again=el("button","","Back to Parts");again.onclick=showHomeDashboard;content.append(again);
+  };
+ }
+ await render();
+}
+
+function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
 function renderChapterGroups(chapters, onChoose){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
  const count=el("p","count-label",chapters.length+" chapters");
@@ -221,7 +399,7 @@ window.addEventListener("pagehide",()=>{if(activeStudySession){const session=act
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&autoStudyMode)startStudyTracking();});
 function showStudentLogin(afterLogin){content.replaceChildren(el("h2","","Student Sign In"));const email=el("input");email.type="email";email.placeholder="Email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const btn=el("button","","Sign in");btn.onclick=async()=>{message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value,password:pass.value});if(error){message(status,error.message,true);return}studentUser=data.user;if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard()};content.append(email,pass,btn,status,el("p","muted","Use your registered student account. Student registration can be enabled separately."))}
 async function showStudyDashboard(){
- setWelcomeVisible(true);
+ setWelcomeVisible(false);
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  if(!studentUser){showStudentLogin();return}
  content.replaceChildren(el("h2","","Daily Study Dashboard"),el("p","muted","Your personal study activity · Baghdad time"));
@@ -358,7 +536,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  await renderQuestion();
 }
 
-function showAdmin(){setWelcomeVisible(true);leaveStudyArea();content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
+function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
 async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
 const form=el("div","item");form.append(el("h3","","Create a question"));
@@ -374,7 +552,7 @@ async function saveQuestion(v){if(!v.chapter||!v.question.trim()||!v.choiceInput
 const rows=v.choiceInputs.filter(x=>x.value.trim()).map((x)=>({question_id:q.id,choice_label:String.fromCharCode(65+v.choiceInputs.indexOf(x)),choice_text:x.value.trim(),sort_order:v.choiceInputs.indexOf(x)+1}));const {data:choices,error:cerr}=await db.from("answer_choices").insert(rows).select("id,choice_label");if(cerr){message(v.status,"Question saved, but choices failed: "+cerr.message,true);return}
 const correctChoice=choices.find(c=>c.choice_label===v.correct);if(!correctChoice){message(v.status,"Question and choices saved, but correct option could not be linked.",true);return}
 const {error:kerr}=await db.from("question_keys").insert({question_id:q.id,correct_choice_id:correctChoice.id,explanation:v.explanation||null});if(kerr){message(v.status,"Question and choices saved, but answer key failed: "+kerr.message,true);return}message(v.status,"Question, choices, and answer key saved successfully.");}
-showLibrary();
+showHomeDashboard();
 </script>
 </body>
 </html>
