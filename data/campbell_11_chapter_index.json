@@ -1,0 +1,1016 @@
+{
+  "book_title": "Campbell-Walsh Urology Eleventh Edition Review",
+  "edition": "11th Edition Review, Second Edition",
+  "source_file": "Campbell 11 Copy 1.pdf",
+  "total_parts": 15,
+  "total_chapters": 156,
+  "question_target": 3000,
+  "indexing_fields": [
+    "part_number",
+    "part_title",
+    "chapter_number",
+    "title",
+    "topic",
+    "difficulty"
+  ],
+  "parts": [
+    {
+      "part_number": "I",
+      "title": "Clinical Decision Making"
+    },
+    {
+      "part_number": "II",
+      "title": "Basics of Urologic Surgery"
+    },
+    {
+      "part_number": "III",
+      "title": "Infections and Inflammation"
+    },
+    {
+      "part_number": "IV",
+      "title": "Molecular and Cellular Biology"
+    },
+    {
+      "part_number": "V",
+      "title": "Reproductive and Sexual Function"
+    },
+    {
+      "part_number": "VI",
+      "title": "Male Genitalia"
+    },
+    {
+      "part_number": "VII",
+      "title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "part_number": "VIII",
+      "title": "Upper Urinary Tract Obstruction and Trauma"
+    },
+    {
+      "part_number": "IX",
+      "title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "part_number": "X",
+      "title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "part_number": "XI",
+      "title": "The Adrenals"
+    },
+    {
+      "part_number": "XII",
+      "title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "part_number": "XIII",
+      "title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "part_number": "XIV",
+      "title": "Prostate"
+    },
+    {
+      "part_number": "XV",
+      "title": "Pediatric Urology"
+    }
+  ],
+  "chapters": [
+    {
+      "chapter_number": 1,
+      "title": "Evaluation of the Urologic Patient: History, Physical Examination, and Urinalysis",
+      "part_number": "I",
+      "part_title": "Clinical Decision Making"
+    },
+    {
+      "chapter_number": 2,
+      "title": "Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film",
+      "part_number": "I",
+      "part_title": "Clinical Decision Making"
+    },
+    {
+      "chapter_number": 3,
+      "title": "Urinary Tract Imaging: Basic Principles of Urologic Ultrasound",
+      "part_number": "I",
+      "part_title": "Clinical Decision Making"
+    },
+    {
+      "chapter_number": 4,
+      "title": "Outcomes Research",
+      "part_number": "I",
+      "part_title": "Clinical Decision Making"
+    },
+    {
+      "chapter_number": 5,
+      "title": "Core Principles of Perioperative Care",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 6,
+      "title": "Fundamentals of Urinary Tract Drainage",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 7,
+      "title": "Principles of Urologic Endoscopy",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 8,
+      "title": "Percutaneous Approaches to the Upper Urinary Tract Collecting System",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 9,
+      "title": "Evaluation and Management of Hematuria",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 10,
+      "title": "Fundamentals of Laparoscopic and Robotic Urologic Surgery",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 11,
+      "title": "Basic Energy Modalities in Urologic Surgery",
+      "part_number": "II",
+      "part_title": "Basics of Urologic Surgery"
+    },
+    {
+      "chapter_number": 12,
+      "title": "Infections of the Urinary Tract",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 13,
+      "title": "Inflammatory and Pain Conditions of the Male Genitourinary Tract: Prostatitis and Related Pain Conditions, Orchitis, and Epididymitis",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 14,
+      "title": "Bladder Pain Syndrome (Interstitial Cystitis) and Related Disorders",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 15,
+      "title": "Sexually Transmitted Diseases",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 16,
+      "title": "Cutaneous Diseases of the External Genitalia",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 17,
+      "title": "Tuberculosis and Parasitic Infections of the Genitourinary Tract",
+      "part_number": "III",
+      "part_title": "Infections and Inflammation"
+    },
+    {
+      "chapter_number": 18,
+      "title": "Basic Principles of Immunology and Immunotherapy in Urologic Oncology",
+      "part_number": "IV",
+      "part_title": "Molecular and Cellular Biology"
+    },
+    {
+      "chapter_number": 19,
+      "title": "Molecular Genetics and Cancer Biology",
+      "part_number": "IV",
+      "part_title": "Molecular and Cellular Biology"
+    },
+    {
+      "chapter_number": 20,
+      "title": "Principles of Tissue Engineering",
+      "part_number": "IV",
+      "part_title": "Molecular and Cellular Biology"
+    },
+    {
+      "chapter_number": 21,
+      "title": "Surgical, Radiographic, and Endoscopic Anatomy of the Male Reproductive System",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 22,
+      "title": "Male Reproductive Physiology",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 23,
+      "title": "Integrated Men's Health: Androgen Deficiency, Cardiovascular Risk, and Metabolic Syndrome",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 24,
+      "title": "Male Infertility",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 25,
+      "title": "Surgical Management of Male Infertility",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 26,
+      "title": "Physiology of Penile Erection and Pathophysiology of Erectile Dysfunction",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 27,
+      "title": "Evaluation and Management of Erectile Dysfunction",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 28,
+      "title": "Priapism",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 29,
+      "title": "Disorders of Male Orgasm and Ejaculation",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 30,
+      "title": "Surgery for Erectile Dysfunction",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 31,
+      "title": "Diagnosis and Management of Peyronie Disease",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 32,
+      "title": "Sexual Function and Dysfunction in the Female",
+      "part_number": "V",
+      "part_title": "Reproductive and Sexual Function"
+    },
+    {
+      "chapter_number": 33,
+      "title": "Surgical, Radiographic, and Endoscopic Anatomy of the Retroperitoneum",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 34,
+      "title": "Neoplasms of the Testis",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 35,
+      "title": "Surgery of Testicular Tumors",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 36,
+      "title": "Laparoscopic and Robotic-Assisted Retroperitoneal Lymphadenectomy for Testicular Tumors",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 37,
+      "title": "Tumors of the Penis",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 38,
+      "title": "Tumors of the Urethra",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 39,
+      "title": "Inguinal Node Dissection",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 40,
+      "title": "Surgery of the Penis and Urethra",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 41,
+      "title": "Surgery of the Scrotum and Seminal Vesicles",
+      "part_number": "VI",
+      "part_title": "Male Genitalia"
+    },
+    {
+      "chapter_number": 42,
+      "title": "Surgical, Radiographic, and Endoscopic Anatomy of the Kidney and Ureter",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 43,
+      "title": "Physiology and Pharmacology of the Renal Pelvis and Ureter",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 44,
+      "title": "Renal Physiology and Pathophysiology",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 45,
+      "title": "Renovascular Hypertension and Ischemic Nephropathy",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 46,
+      "title": "Etiology, Pathogenesis, and Management of Renal Failure",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 47,
+      "title": "Renal Transplantation",
+      "part_number": "VII",
+      "part_title": "Renal Physiology and Pathophysiology"
+    },
+    {
+      "chapter_number": 48,
+      "title": "Pathophysiology of Urinary Tract Obstruction",
+      "part_number": "VIII",
+      "part_title": "Upper Urinary Tract Obstruction and Trauma"
+    },
+    {
+      "chapter_number": 49,
+      "title": "Management of Upper Urinary Tract Obstruction",
+      "part_number": "VIII",
+      "part_title": "Upper Urinary Tract Obstruction and Trauma"
+    },
+    {
+      "chapter_number": 50,
+      "title": "Upper Urinary Tract Trauma",
+      "part_number": "VIII",
+      "part_title": "Upper Urinary Tract Obstruction and Trauma"
+    },
+    {
+      "chapter_number": 51,
+      "title": "Urinary Lithiasis: Etiology, Epidemiology, and Pathogenesis",
+      "part_number": "IX",
+      "part_title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "chapter_number": 52,
+      "title": "Evaluation and Medical Management of Urinary Lithiasis",
+      "part_number": "IX",
+      "part_title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "chapter_number": 53,
+      "title": "Strategies for Nonmedical Management of Upper Urinary Tract Calculi",
+      "part_number": "IX",
+      "part_title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "chapter_number": 54,
+      "title": "Surgical Management for Upper Urinary Tract Calculi",
+      "part_number": "IX",
+      "part_title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "chapter_number": 55,
+      "title": "Lower Urinary Tract Calculi",
+      "part_number": "IX",
+      "part_title": "Urinary Lithiasis and Endourology"
+    },
+    {
+      "chapter_number": 56,
+      "title": "Benign Renal Tumors",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 57,
+      "title": "Malignant Renal Tumors",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 58,
+      "title": "Urothelial Tumors of the Upper Urinary Tract and Ureter",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 59,
+      "title": "Retroperitoneal Tumors",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 60,
+      "title": "Open Surgery of the Kidney",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 61,
+      "title": "Laparoscopic and Robotic Surgery of the Kidney",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 62,
+      "title": "Nonsurgical Focal Therapy for Renal Tumors",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 63,
+      "title": "Treatment of Advanced Renal Cell Carcinoma",
+      "part_number": "X",
+      "part_title": "Neoplasms of the Upper Urinary Tract"
+    },
+    {
+      "chapter_number": 64,
+      "title": "Surgical and Radiologic Anatomy of the Adrenals",
+      "part_number": "XI",
+      "part_title": "The Adrenals"
+    },
+    {
+      "chapter_number": 65,
+      "title": "Pathophysiology, Evaluation, and Medical Management of Adrenal Disorders",
+      "part_number": "XI",
+      "part_title": "The Adrenals"
+    },
+    {
+      "chapter_number": 66,
+      "title": "Surgery of the Adrenal Glands",
+      "part_number": "XI",
+      "part_title": "The Adrenals"
+    },
+    {
+      "chapter_number": 67,
+      "title": "Surgical, Radiographic, and Endoscopic Anatomy of the Female Pelvis",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 68,
+      "title": "Surgical, Radiographic, and Endoscopic Anatomy of the Male Pelvis",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 69,
+      "title": "Physiology and Pharmacology of the Bladder and Urethra",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 70,
+      "title": "Pathophysiology and Classification of Lower Urinary Tract Dysfunction: Overview",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 71,
+      "title": "Evaluation and Management of Women with Urinary Incontinence and Pelvic Prolapse",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 72,
+      "title": "Evaluation and Management of Men with Urinary Incontinence",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 73,
+      "title": "Urodynamic and Video-Urodynamic Evaluation of the Lower Urinary Tract",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 74,
+      "title": "Urinary Incontinence and Pelvic Prolapse: Epidemiology and Pathophysiology",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 75,
+      "title": "Neuromuscular Dysfunction of the Lower Urinary Tract",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 76,
+      "title": "Overactive Bladder",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 77,
+      "title": "Underactive Detrusor",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 78,
+      "title": "Nocturia",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 79,
+      "title": "Pharmacologic Management of Lower Urinary Tract Storage and Emptying Failure",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 80,
+      "title": "Conservative Management of Urinary Incontinence: Behavioral and Pelvic Floor Therapy, Urethral and Pelvic Devices",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 81,
+      "title": "Electrical Stimulation and Neuromodulation in Storage and Emptying Failure",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 82,
+      "title": "Retropubic Suspension Surgery for Incontinence in Women",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 83,
+      "title": "Vaginal and Abdominal Reconstructive Surgery for Pelvic Organ Prolapse",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 84,
+      "title": "Slings: Autologous, Biologic, Synthetic, and Midurethral",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 85,
+      "title": "Complications Related to the Use of Mesh and Their Repair",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 86,
+      "title": "Injection Therapy for Urinary Incontinence",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 87,
+      "title": "Additional Therapies for Storage and Emptying Failure",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 88,
+      "title": "Aging and Geriatric Urology",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 89,
+      "title": "Urinary Tract Fistulae",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 90,
+      "title": "Bladder and Female Urethral Diverticula",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 91,
+      "title": "Surgical Procedures for Sphincteric Incontinence in the Male: The Artificial Urinary Sphincter and Perineal Sling Procedures",
+      "part_number": "XII",
+      "part_title": "Urine Transport, Storage, and Emptying"
+    },
+    {
+      "chapter_number": 92,
+      "title": "Tumors of the Bladder",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 93,
+      "title": "Non–Muscle-Invasive Bladder Cancer (TA, T1, and CIS)",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 94,
+      "title": "Management of Invasive and Metastatic Bladder Cancer",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 95,
+      "title": "Transurethral and Open Surgery for Bladder Cancer",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 96,
+      "title": "Robotic and Laparoscopic Bladder Surgery",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 97,
+      "title": "Use of Intestinal Segments in Urinary Diversion",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 98,
+      "title": "Cutaneous Continent Urinary Diversion",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 99,
+      "title": "Orthotopic Urinary Diversion",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 100,
+      "title": "Minimally-Invasive Urinary Diversion",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 101,
+      "title": "Genital and Lower Urinary Tract Trauma",
+      "part_number": "XIII",
+      "part_title": "Benign and Malignant Bladder Disorders"
+    },
+    {
+      "chapter_number": 102,
+      "title": "Development, Molecular Biology, and Physiology of the Prostate",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 103,
+      "title": "Benign Prostatic Hyperplasia: Etiology, Pathophysiology, Epidemiology, and Natural History",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 104,
+      "title": "Evaluation and Nonsurgical Management of Benign Prostatic Hyperplasia",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 105,
+      "title": "Minimally Invasive and Endoscopic Management of Benign Prostatic Hyperplasia",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 106,
+      "title": "Simple Prostatectomy: Open and Robot-Assisted Laparoscopic Approaches",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 107,
+      "title": "Epidemiology, Etiology, and Prevention of Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 108,
+      "title": "Prostate Cancer Tumor Markers",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 109,
+      "title": "Prostate Biopsy: Techniques and Imaging",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 110,
+      "title": "Pathology of Prostatic Neoplasia",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 111,
+      "title": "Diagnosis and Staging of Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 112,
+      "title": "Management of Localized Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 113,
+      "title": "Active Surveillance of Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 114,
+      "title": "Open Radical Prostatectomy",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 115,
+      "title": "Laparoscopic and Robotic-Assisted Radical Prostatectomy and Pelvic Lymphadenectomy",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 116,
+      "title": "Radiation Therapy for Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 117,
+      "title": "Focal Therapy for Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 118,
+      "title": "Treatment of Locally Advanced Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 119,
+      "title": "Management of Biochemical Recurrence Following Definitive Therapy for Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 120,
+      "title": "Hormone Therapy for Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 121,
+      "title": "Treatment of Castration-Resistant Prostate Cancer",
+      "part_number": "XIV",
+      "part_title": "Prostate"
+    },
+    {
+      "chapter_number": 122,
+      "title": "Embryology of the Genitourinary Tract",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 123,
+      "title": "Renal Functional Development in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 124,
+      "title": "Perinatal Urology",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 125,
+      "title": "Evaluation of the Pediatric Urology Patient",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 126,
+      "title": "Pediatric Urogenital Imaging",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 127,
+      "title": "Infection and Inflammation of the Pediatric Genitourinary Tract",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 128,
+      "title": "Core Principles of Perioperative Management in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 129,
+      "title": "Principles of Laparoscopic and Robotic Surgery in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 130,
+      "title": "Anomalies of the Upper Urinary Tract",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 131,
+      "title": "Renal Dysgenesis and Cystic Disease of the Kidney",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 132,
+      "title": "Congenital Urinary Obstruction: Pathophysiology",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 133,
+      "title": "Surgery of the Ureter in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 134,
+      "title": "Ectopic Ureter, Ureterocele, and Ureteral Anomalies",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 135,
+      "title": "Surgical Management of Pediatric Stone Disease",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 136,
+      "title": "Development and Assessment of Lower Urinary Tract Function in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 137,
+      "title": "Vesicoureteral Reflux",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 138,
+      "title": "Bladder Anomalies in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 139,
+      "title": "Exstrophy-Epispadias Complex",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 140,
+      "title": "Prune-Belly Syndrome",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 141,
+      "title": "Posterior Urethral Valves and Urethral Anomalies",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 142,
+      "title": "Neuromuscular Dysfunction of the Lower Urinary Tract in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 143,
+      "title": "Functional Disorders of the Lower Urinary Tract in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 144,
+      "title": "Management of Defecation Disorders",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 145,
+      "title": "Lower Urinary Tract Reconstruction in Children",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 146,
+      "title": "Management of Abnormalities of the External Genitalia in Boys",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 147,
+      "title": "Hypospadias",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 148,
+      "title": "Etiology, Diagnosis, and Management of Undescended Testis",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 149,
+      "title": "Management of Abnormalities of the Genitalia in Girls",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 150,
+      "title": "Disorders of Sexual Development: Etiology, Evaluation, and Medical Management",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 151,
+      "title": "Surgical Management of Disorders of Sexual Development and Cloacal and Anorectal Malformations",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 152,
+      "title": "Adolescent and Transitional Urology",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 153,
+      "title": "Urologic Considerations in Pediatric Renal Transplantation",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 154,
+      "title": "Pediatric Genitourinary Trauma",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 155,
+      "title": "Pediatric Urologic Oncology: Renal and Adrenal",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    },
+    {
+      "chapter_number": 156,
+      "title": "Pediatric Urologic Oncology: Bladder and Testis",
+      "part_number": "XV",
+      "part_title": "Pediatric Urology"
+    }
+  ]
+}
