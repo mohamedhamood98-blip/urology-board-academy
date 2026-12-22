@@ -268,64 +268,7 @@ async function showHomeDashboard(){
   const login=el("button","","Sign in to view your performance");login.onclick=showStudentLogin;statsTile.append(login);
  }
  root.append(statsTile);
- const partsTile=el("div","dashboard-tile");partsTile.append(el("h3","","All Parts"),el("p","muted","Progress across the published Campbell chapters."));
- const {data:books,error:bookError}=await db.from("books").select("id,title").eq("is_published",true).order("title");
- if(bookError){partsTile.append(el("p","",bookError.message))}
- else{
-  for(const book of (books||[])){
-   const {data:chapters,error:chapterError}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("book_id",book.id).eq("is_published",true).order("sort_order");
-   if(chapterError)continue;
-   const chapterIds=(chapters||[]).map(c=>c.id);
-   const {data:questions}=chapterIds.length?await db.from("questions").select("id,chapter_id").eq("is_published",true).in("chapter_id",chapterIds):{data:[]};
-   const qRows=questions||[];
-   let activity=[];
-   if(studentUser&&qRows.length){
-    const qids=qRows.map(q=>q.id);
-    const {data:a}=await db.from("daily_question_activity").select("question_id,is_correct").eq("user_id",studentUser.id).in("question_id",qids);
-    activity=a||[];
-   }
-   const groups=new Map();
-   (chapters||[]).forEach(c=>{const key=(c.part_number||"Other")+"|"+(c.part_title||"Uncategorized");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(c)});
-   partsTile.append(el("h4","",book.title+" · "+qRows.length+" questions"));
-   groups.forEach((items,key)=>{
-    const [partNo,partTitle]=key.split("|");
-    const ids=new Set(items.map(c=>c.id));const partQs=qRows.filter(q=>ids.has(q.chapter_id));
-    const partQids=new Set(partQs.map(q=>q.id));
-    const doneIds=new Set(activity.filter(a=>partQids.has(a.question_id)).map(a=>a.question_id));
-    const pct=partQs.length?Math.round(doneIds.size/partQs.length*100):0;
-    const card=el("div","part-card");
-    card.append(el("h3","","Part "+partNo+" — "+partTitle));
-    const meta=el("div","part-meta");meta.append(el("span","",items.length+" Chapters"),el("span","",doneIds.size+" / "+partQs.length+" Questions"));card.append(meta);
-    const bar=el("div","progress");const fill=el("span");fill.style.width=pct+"%";bar.append(fill);card.append(bar);
-    const pctLabel=el("p","muted",pct+"% completed");card.append(pctLabel);
-    const chapterList=el("div","");
-    items.forEach(c=>{
-     const row=el("div","chapter-row");const info=el("div","");
-     const cq=qRows.filter(q=>q.chapter_id===c.id);const cqids=new Set(cq.map(q=>q.id));const cDone=new Set(activity.filter(a=>cqids.has(a.question_id)).map(a=>a.question_id)).size;
-     info.append(el("h4","","Chapter "+c.chapter_number+": "+c.title),el("p","muted",cDone+" / "+cq.length+" questions completed"));
-     const open=el("button","secondary","Open");open.onclick=()=>loadChapterQuestions(c.id,c.title);
-     row.append(info,open);chapterList.append(row);
-    });
-    const actions=el("div","part-actions");
-    const exam=el("button","","Exam Mode");exam.onclick=()=>loadPartExam(items,partTitle);
-    const reset=el("button","danger","Reset Part");reset.onclick=async()=>{
-     if(!studentUser){showStudentLogin();return}
-     if(!confirm("Reset all your recorded answers and progress in Part "+partNo+"? This cannot be undone."))return;
-     const ids=partQs.map(q=>q.id);
-     for(let i=0;i<ids.length;i+=150){
-      const {error}=await db.from("daily_question_activity").delete().eq("user_id",studentUser.id).in("question_id",ids.slice(i,i+150));
-      if(error){alert("Could not reset this part: "+error.message);return}
-     }
-     showHomeDashboard();
-    };
-    actions.append(exam,reset);
-    const toggle=el("button","secondary","Show Chapters");toggle.onclick=()=>{chapterList.classList.toggle("hidden");toggle.textContent=chapterList.classList.contains("hidden")?"Show Chapters":"Hide Chapters"};
-    chapterList.classList.add("hidden");
-    card.append(actions,toggle,chapterList);partsTile.append(card);
-   });
-  }
- }
- root.append(partsTile);content.append(root);
+ content.append(root);
 }
 async function loadPartExam(chapters,partTitle){
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
