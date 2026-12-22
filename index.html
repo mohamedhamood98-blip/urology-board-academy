@@ -113,6 +113,11 @@ header{position:relative;padding:22px 64px}
 .source-card .source-hint{font-size:13px;color:var(--muted);margin-top:10px}
 .source-card .source-arrow{align-self:flex-end;color:#087e8b;font-size:22px}
 
+
+.chapter-row-clickable{cursor:pointer;transition:background .15s,border-color .15s}
+.chapter-row-clickable:hover{background:var(--soft);border-color:#087e8b}
+.chapter-row-clickable:focus-visible{outline:3px solid #087e8b;outline-offset:2px}
+
 </style>
 </head>
 <body>
@@ -339,13 +344,17 @@ function renderChapterGroups(chapters, onChoose){
    section.append(el("h3","part-heading","Part "+partNo+" — "+partTitle+" ("+items.length+")"));
    const rows=el("div","chapter-list");
    items.forEach(c=>{
-    const row=el("div","chapter-row");
+    const row=el("div","chapter-row chapter-row-clickable");
     const info=el("div","");
     info.append(el("h4","","Chapter "+c.chapter_number+": "+c.title));
     if(c.description)info.append(el("p","muted",c.description));
-    const btn=el("button","","Open");
-    btn.onclick=()=>onChoose(c);
-    row.append(info,btn);rows.append(row);
+    row.setAttribute("role","button");
+    row.setAttribute("tabindex","0");
+    row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);
+    row.title="Open chapter";
+    row.onclick=()=>onChoose(c);
+    row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
+    rows.append(row);
    });
    section.append(rows);list.append(section);
   });
