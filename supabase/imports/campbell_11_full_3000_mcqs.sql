@@ -239,4 +239,82 @@ LEFT JOIN public.questions q ON q.chapter_id = ch.id AND q.is_published = true
 WHERE b.title = 'Campbell-Walsh Urology Eleventh Edition Review'
   AND ch.chapter_number = 1
 GROUP BY ch.chapter_number, ch.title;
+
+
+-- Chapter 2 module: 10 newly authored MCQs on CT, MRI, and plain-film principles.
+-- Idempotent: skips matching question text within Chapter 2.
+DO $import_ch2$
+DECLARE
+  v_chapter_id uuid;
+  q record;
+  c record;
+  v_question_id uuid;
+  v_choice_id uuid;
+  v_correct_choice_id uuid;
+  v_inserted integer := 0;
+BEGIN
+  SELECT ch.id INTO v_chapter_id
+  FROM public.chapters ch
+  JOIN public.books b ON b.id = ch.book_id
+  WHERE b.title = 'Campbell-Walsh Urology Eleventh Edition Review'
+    AND ch.chapter_number = 2
+  ORDER BY ch.sort_order LIMIT 1;
+
+  IF v_chapter_id IS NULL THEN
+    RAISE EXCEPTION 'Campbell 11 Chapter 2 was not found.';
+  END IF;
+
+  FOR q IN
+    SELECT * FROM jsonb_to_recordset($questions$
+    [
+      {"topic":"CT attenuation","difficulty":"moderate","question_text":"On an unenhanced CT scan, which finding most strongly supports the presence of acute blood rather than simple fluid within a renal cyst?","explanation":"Acute blood products are commonly hyperattenuating relative to simple fluid on noncontrast CT. Attenuation varies with the age and concentration of blood products, so enhancement and clinical context must also be assessed.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Homogeneous water attenuation near 0 HU","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"Increased attenuation on the unenhanced acquisition","is_correct":true,"sort_order":2},{"choice_label":"C","choice_text":"Gas attenuation throughout the lesion","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"A uniformly negative attenuation value","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"A visible ureteral jet","is_correct":false,"sort_order":5}]},
+      {"topic":"CT contrast phases","difficulty":"moderate","question_text":"A multiphasic CT urogram is being performed to evaluate suspected upper-tract urothelial carcinoma. Which phase is particularly important for assessing the renal collecting systems and ureters?","explanation":"The excretory phase images contrast-opacified urine within the collecting systems and ureters, helping delineate urothelial abnormalities. Adequate opacification and distention influence diagnostic quality.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Unenhanced phase only","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"Excretory phase","is_correct":true,"sort_order":2},{"choice_label":"C","choice_text":"Arterial phase only","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Delayed bone-window phase","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"A noncontrast chest acquisition","is_correct":false,"sort_order":5}]},
+      {"topic":"CT stone protocol","difficulty":"easy","question_text":"Which imaging study is generally the most sensitive initial test for detecting a suspected ureteral calculus in a nonpregnant adult when cross-sectional imaging is appropriate?","explanation":"Noncontrast CT of the abdomen and pelvis has high sensitivity for urinary calculi, identifies stone size and location, and can reveal alternative diagnoses. Radiation exposure and patient-specific factors should be considered.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Noncontrast CT of the abdomen and pelvis","is_correct":true,"sort_order":1},{"choice_label":"B","choice_text":"Intravenous urography in every patient","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"Noncontrast brain MRI","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Plain chest radiography","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Voiding cystourethrography","is_correct":false,"sort_order":5}]},
+      {"topic":"CT stone composition","difficulty":"difficult","question_text":"A patient with recurrent stone disease has a calculus that is not visible on a standard noncontrast CT scan. Which composition is classically radiolucent on CT and should be considered?","explanation":"Indinavir-associated calculi may be radiolucent and can be difficult to identify on CT. A negative CT therefore does not exclude every medication-related or unusual stone; clinical history is important.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Calcium oxalate","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"Calcium phosphate","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"Indinavir-associated calculus","is_correct":true,"sort_order":3},{"choice_label":"D","choice_text":"Struvite","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Cystine","is_correct":false,"sort_order":5}]},
+      {"topic":"MRI diffusion","difficulty":"moderate","question_text":"In a patient with a renal mass, which MRI sequence property is most directly assessed by diffusion-weighted imaging?","explanation":"Diffusion-weighted imaging is sensitive to the microscopic mobility of water molecules. Restricted diffusion can occur in highly cellular lesions, but it is not specific for malignancy and must be interpreted with other MRI sequences.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Mobility of water molecules within tissue","is_correct":true,"sort_order":1},{"choice_label":"B","choice_text":"Urinary flow rate through the ureter","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"Absolute renal glomerular filtration rate","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Cortical bone mineral density","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Ureteral peristaltic frequency","is_correct":false,"sort_order":5}]},
+      {"topic":"MRI contrast safety","difficulty":"difficult","question_text":"A patient with advanced chronic kidney disease requires MRI characterization of a renal lesion. Which consideration is most important before administering a gadolinium-based contrast agent?","explanation":"Severe renal impairment is associated with increased risk of nephrogenic systemic fibrosis from certain gadolinium-based agents. The indication, eGFR, agent-specific risk, and availability of noncontrast alternatives should be reviewed; modern lower-risk agents have different safety profiles.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"All gadolinium agents are completely contraindicated at any eGFR below 60","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"Assess renal function and the agent-specific risk of nephrogenic systemic fibrosis","is_correct":true,"sort_order":2},{"choice_label":"C","choice_text":"Gadolinium is eliminated primarily through the lungs","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Give gadolinium without reviewing renal function","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Dialysis immediately eliminates all contrast-related risk","is_correct":false,"sort_order":5}]},
+      {"topic":"CT contrast reaction","difficulty":"moderate","question_text":"A patient develops generalized urticaria and wheezing shortly after receiving intravenous iodinated contrast for CT. What is the most appropriate interpretation?","explanation":"Urticaria with wheezing after iodinated contrast is a clinically significant immediate hypersensitivity-like reaction. The patient requires prompt assessment and treatment according to the severity of the reaction; future contrast decisions should document the event and consider alternatives or risk mitigation.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"A delayed, harmless physiologic response","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"An immediate allergic-like contrast reaction requiring urgent clinical management","is_correct":true,"sort_order":2},{"choice_label":"C","choice_text":"A normal expected effect that needs no assessment","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Evidence of urinary extravasation","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"A specific sign of acute renal colic","is_correct":false,"sort_order":5}]},
+      {"topic":"Plain radiography","difficulty":"easy","question_text":"Which urinary calculus is classically radiolucent on a plain kidney-ureter-bladder radiograph?","explanation":"Uric acid stones are generally radiolucent on plain radiographs, although they are usually visible on noncontrast CT. Plain-film visibility depends on composition, size, and technical factors.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Calcium oxalate","is_correct":false,"sort_order":1},{"choice_label":"B","choice_text":"Calcium phosphate","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"Uric acid","is_correct":true,"sort_order":3},{"choice_label":"D","choice_text":"Struvite","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Cystine","is_correct":false,"sort_order":5}]},
+      {"topic":"CT windowing","difficulty":"moderate","question_text":"When reviewing a CT scan for a small ureteral calculus, which display setting is generally most useful for assessing calcification against surrounding soft tissues?","explanation":"Appropriate window settings improve visualization of high-attenuation calculi. The images should be reviewed across relevant windows and planes rather than relying on a single display setting.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"A bone or high-attenuation window","is_correct":true,"sort_order":1},{"choice_label":"B","choice_text":"A lung window exclusively","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"A display optimized only for intracranial gray-white differentiation","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"A window that suppresses all high-density structures","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"A color Doppler velocity scale","is_correct":false,"sort_order":5}]},
+      {"topic":"CT multiplanar reconstruction","difficulty":"moderate","question_text":"A small ureteral lesion is difficult to localize on axial CT images alone. Which technique can improve anatomic localization along the course of the ureter?","explanation":"Coronal and sagittal multiplanar reconstructions allow the ureter to be followed over a longer anatomic distance and can clarify the relationship of a suspected lesion to adjacent structures.","reference_text":"Campbell-Walsh Urology Eleventh Edition Review, Chapter 2: Urinary Tract Imaging: Basic Principles of CT, MRI, and Plain Film","choices":[{"choice_label":"A","choice_text":"Multiplanar coronal and sagittal reconstructions","is_correct":true,"sort_order":1},{"choice_label":"B","choice_text":"Removing all reformatted images","is_correct":false,"sort_order":2},{"choice_label":"C","choice_text":"Reviewing only scout images","is_correct":false,"sort_order":3},{"choice_label":"D","choice_text":"Using only a non-anatomic three-dimensional surface rendering","is_correct":false,"sort_order":4},{"choice_label":"E","choice_text":"Replacing CT with electroencephalography","is_correct":false,"sort_order":5}]}
+    ]
+    $questions$::jsonb)
+    AS x(topic text, difficulty text, question_text text, explanation text, reference_text text, choices jsonb)
+  LOOP
+    IF EXISTS (SELECT 1 FROM public.questions WHERE chapter_id = v_chapter_id AND question_text = q.question_text) THEN
+      CONTINUE;
+    END IF;
+    INSERT INTO public.questions
+      (id, chapter_id, topic, difficulty, question_text, explanation, reference_text, is_published)
+    VALUES
+      (gen_random_uuid(), v_chapter_id, q.topic, q.difficulty, q.question_text, q.explanation, q.reference_text, true)
+    RETURNING id INTO v_question_id;
+
+    v_correct_choice_id := NULL;
+    FOR c IN
+      SELECT * FROM jsonb_to_recordset(q.choices)
+      AS y(choice_label text, choice_text text, is_correct boolean, sort_order integer)
+    LOOP
+      INSERT INTO public.answer_choices (id, question_id, choice_label, choice_text, sort_order)
+      VALUES (gen_random_uuid(), v_question_id, c.choice_label, c.choice_text, c.sort_order)
+      RETURNING id INTO v_choice_id;
+      IF c.is_correct THEN
+        IF v_correct_choice_id IS NOT NULL THEN
+          RAISE EXCEPTION 'More than one correct choice: %', q.question_text;
+        END IF;
+        v_correct_choice_id := v_choice_id;
+      END IF;
+    END LOOP;
+    IF v_correct_choice_id IS NULL THEN
+      RAISE EXCEPTION 'No correct choice: %', q.question_text;
+    END IF;
+    INSERT INTO public.question_keys (question_id, correct_choice_id, explanation)
+    VALUES (v_question_id, v_correct_choice_id, q.explanation);
+    v_inserted := v_inserted + 1;
+  END LOOP;
+  RAISE NOTICE 'New Chapter 2 MCQs inserted: %', v_inserted;
+END
+$import_ch2$;
+
+
 COMMIT;
