@@ -4,197 +4,64 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Urology Board Academy</title>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172b4d}
-header{background:#102a43;color:white;padding:25px 18px;text-align:center}
-header h1{margin:0;font-size:25px}
-header p{color:#cbd5e1}
-main{max-width:900px;margin:25px auto;padding:15px}
-.welcome,.card{background:white;padding:22px;border-radius:14px;box-shadow:0 3px 15px #0001}
-.welcome{text-align:center}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:22px}
-.card h2{color:#087e8b;font-size:19px}
-.card p{color:#64748b;line-height:1.5}
-button{background:#087e8b;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px;cursor:pointer}
-#connection{margin-top:15px;font-weight:bold}
-#booksList{margin-top:20px;text-align:left}
-.book{background:#f4f7fb;padding:12px;margin:8px 0;border-radius:8px}
-footer{text-align:center;padding:25px;color:#64748b}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172b4d}
+header{background:#102a43;color:#fff;padding:22px 16px;text-align:center}header h1{margin:0;font-size:25px}header p{color:#cbd5e1;margin-bottom:0}
+main{max-width:1000px;margin:22px auto;padding:0 14px}.panel,.card{background:#fff;padding:20px;border-radius:14px;box-shadow:0 3px 15px #0001;margin-bottom:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px}
+h2{color:#087e8b;margin-top:0}button{background:#087e8b;color:#fff;border:0;padding:11px 16px;border-radius:8px;font-size:15px;cursor:pointer;margin:5px 5px 5px 0}
+button.secondary{background:#526579}button.danger{background:#b42318}button:disabled{opacity:.5}
+input,select,textarea{width:100%;padding:11px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+label{font-weight:bold;font-size:14px}.muted{color:#64748b}.status{margin:10px 0;font-weight:bold}.item{background:#f4f7fb;padding:14px;border-radius:9px;margin:10px 0}
+.option{display:block;padding:12px;margin:8px 0;background:#f4f7fb;border:1px solid #dbe3ec;border-radius:8px;cursor:pointer}
+.option input{width:auto;margin:0 8px 0 0}.hidden{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}footer{text-align:center;padding:22px;color:#64748b}
 </style>
 </head>
-
 <body>
-
-<header>
-<h1>Urology Board Academy</h1>
-<p>Advanced Medical Education for Urology Professionals</p>
-</header>
-
+<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p></header>
 <main>
-
-<section class="welcome">
-<h2>Welcome to Urology Board Academy</h2>
-<p>Your learning platform for urology board preparation.</p>
-
-<button onclick="testConnection()">Test Database Connection</button>
-<div id="connection">Database: Not tested</div>
+<section class="panel">
+<h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
+<div class="row"><button onclick="testConnection()">Test Database Connection</button><button class="secondary" onclick="showLibrary()">Medical Library</button><button class="secondary" onclick="showQuestionBank()">Question Bank</button><button class="secondary" onclick="showAdmin()">Admin Dashboard</button></div>
+<div id="connection" class="status muted">Database: Not tested</div>
 </section>
-
-<div class="grid">
-
-<div class="card">
-<h2>📚 Medical Library</h2>
-<p>Explore urology lectures and educational resources.</p>
-<button onclick="loadBooks()">Open Library</button>
-</div>
-
-<div class="card">
-<h2>❓ Question Bank</h2>
-<p>Practice high-yield urology MCQs.</p>
-<button onclick="alert('Question Bank coming soon')">Open Questions</button>
-</div>
-
-<div class="card">
-<h2>📝 Examinations</h2>
-<p>Test your knowledge with interactive examinations.</p>
-<button onclick="alert('Examinations coming soon')">Start Exam</button>
-</div>
-
-<div class="card">
-<h2>👤 Admin Dashboard</h2>
-<p>Manage educational content and questions.</p>
-<button onclick="alert('Admin Login coming soon')">Admin Login</button>
-</div>
-
-</div>
-
-<div id="booksList"></div>
-
+<section id="content" class="panel"><h2>Medical Library</h2><p class="muted">Choose a section above to begin.</p></section>
 </main>
-
 <footer>© 2026 Urology Board Academy</footer>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-
 <script>
-const SUPABASE_URL = "https://hymvogxbljtqezplpvlm.supabase.co";
-
-const SUPABASE_KEY = "sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
-
-const db = window.supabase.createClient(
-  SUPABASE_URL,
-  SUPABASE_KEY
-);
-
-async function testConnection() {
-  const status = document.getElementById("connection");
-  status.textContent = "Connecting...";
-
-  const { data, error } = await db
-    .from("books")
-    .select("id")
-    .limit(1);
-
-  if (error) {
-    status.textContent = "Connection failed: " + error.message;
-    status.style.color = "red";
-  } else {
-    status.textContent = "Connected successfully to Supabase!";
-    status.style.color = "green";
-  }
+const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
+const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const content=document.getElementById("content");
+let activeBookId=null,activeChapterId=null,adminUser=null;
+const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
+async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
+async function showLibrary(){content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async function loadChapters(bookId,title){activeBookId=bookId;content.replaceChildren(el("h2","",title+" — Chapters"));const {data,error}=await db.from("chapters").select("id,chapter_number,title,description").eq("book_id",bookId).eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length)content.append(el("p","muted","No published chapters available yet."));(data||[]).forEach(c=>{const box=el("div","item");box.append(el("h3","","Chapter "+c.chapter_number+": "+c.title),el("p","muted",c.description||""));const btn=el("button","","Practice questions");btn.onclick=()=>loadChapterQuestions(c.id,c.title);box.append(btn);content.append(box)});const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back)}
+async function showQuestionBank(){content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a published chapter to browse its questions."));const {data,error}=await db.from("chapters").select("id,chapter_number,title").eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published chapters available."));return}data.forEach(c=>{const b=el("button","","Chapter "+c.chapter_number+": "+c.title);b.onclick=()=>loadChapterQuestions(c.id,c.title);content.append(b)})}
+async function loadChapterQuestions(chapterId,title){activeChapterId=chapterId;content.replaceChildren(el("h2","",title+" — MCQs"));const {data,error}=await db.from("questions").select("id,topic,question_text,difficulty,explanation,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published questions in this chapter yet."));return}
+for(const q of data){const box=el("div","item");box.append(el("p","muted",[q.topic,q.difficulty].filter(Boolean).join(" · ")),el("h3","",q.question_text));const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");if(choiceError){box.append(el("p","",choiceError.message));}else (choices||[]).forEach(c=>box.append(el("div","option",c.choice_label+". "+c.choice_text)));box.append(el("p","muted","Answer explanations are available after secure answer-checking is enabled."));content.append(box)}
 }
-
-
-async function loadBooks() {
-  const list = document.getElementById("booksList");
-  list.innerHTML = "Loading books...";
-
-  const { data, error } = await db
-    .from("books")
-    .select("id,title,author,edition,description")
-    .eq("is_published", true)
-    .order("title");
-
-  if (error) {
-    list.textContent = "Error loading books: " + error.message;
-    return;
-  }
-
-  list.innerHTML = "<h2>Medical Library</h2>";
-
-  if (!data.length) {
-    list.textContent = "No published books available yet.";
-    return;
-  }
-
-  data.forEach(book => {
-    const item = document.createElement("div");
-    item.className = "book";
-
-    const title = document.createElement("h3");
-    title.textContent = book.title;
-
-    const details = document.createElement("p");
-    details.textContent =
-      (book.author || "") + " | " + (book.edition || "");
-
-    const button = document.createElement("button");
-    button.textContent = "View Chapters";
-    button.onclick = () => loadChapters(book.id, book.title);
-
-    item.appendChild(title);
-    item.appendChild(details);
-    item.appendChild(button);
-    list.appendChild(item);
-  });
-}
-
-async function loadChapters(bookId, bookTitle) {
-  const list = document.getElementById("booksList");
-  list.innerHTML = "<h2>" + bookTitle + " — Chapters</h2>";
-
-  const { data, error } = await db
-    .from("chapters")
-    .select("id,chapter_number,title,description")
-    .eq("book_id", bookId)
-    .eq("is_published", true)
-    .order("sort_order");
-
-  if (error) {
-    list.textContent = "Error loading chapters: " + error.message;
-    return;
-  }
-
-  if (!data.length) {
-    list.innerHTML += "<p>No published chapters available yet.</p>";
-    return;
-  }
-
-  data.forEach(chapter => {
-    const item = document.createElement("div");
-    item.className = "book";
-
-    const title = document.createElement("h3");
-    title.textContent =
-      "Chapter " + chapter.chapter_number + ": " + chapter.title;
-
-    const description = document.createElement("p");
-    description.textContent = chapter.description || "";
-
-    item.appendChild(title);
-    item.appendChild(description);
-    list.appendChild(item);
-  });
-
-  const back = document.createElement("button");
-  back.textContent = "Back to Library";
-  back.onclick = loadBooks;
-  list.appendChild(back);
-}
-
+function showAdmin(){content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
+async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
+async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
+const form=el("div","item");form.append(el("h3","","Create a question"));
+const chapter=el("select");chapter.append(el("option","","Select chapter"));const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").order("sort_order");if(error){content.append(el("p","",error.message));return}chapters?.forEach(c=>{const o=el("option","", "Chapter "+c.chapter_number+": "+c.title);o.value=c.id;chapter.append(o)});
+const topic=el("input");topic.placeholder="Topic (e.g. Pelvic anatomy)";const difficulty=el("select");["Easy","Medium","Hard"].forEach(x=>{const o=el("option","",x);o.value=x.toLowerCase();difficulty.append(o)});
+const question=el("textarea");question.rows=3;question.placeholder="Write the MCQ stem";
+const choiceInputs=[];for(let i=0;i<5;i++){const inp=el("input");inp.placeholder="Option "+String.fromCharCode(65+i)+(i<2?" (required)":"");choiceInputs.push(inp)}
+const correct=el("select");correct.append(el("option","","Select correct option"));["A","B","C","D","E"].forEach(x=>{const o=el("option","",x);o.value=x;correct.append(o)});
+const explanation=el("textarea");explanation.rows=3;explanation.placeholder="Explanation";const reference=el("input");reference.placeholder="Reference (e.g. Campbell-Walsh-Wein, chapter...)";const publish=el("input");publish.type="checkbox";publish.checked=false;const pubLabel=el("label",""," Publish immediately");
+const save=el("button","","Save question");const status=el("p","status","");save.onclick=()=>saveQuestion({chapter:chapter.value,topic:topic.value,difficulty:difficulty.value,question:question.value,choiceInputs,correct:correct.value,explanation:explanation.value,reference:reference.value,published:publish.checked,status});
+form.append(el("label","","Chapter"),chapter,el("label","","Topic"),topic,el("label","","Difficulty"),difficulty,el("label","","Question"),question,el("h4","","Answer choices"));choiceInputs.forEach((inp,i)=>{form.append(el("label","",String.fromCharCode(65+i)),inp)});form.append(el("label","","Correct answer"),correct,el("label","","Explanation"),explanation,el("label","","Reference"),reference,pubLabel,publish,save,status);content.append(form)}
+async function saveQuestion(v){if(!v.chapter||!v.question.trim()||!v.choiceInputs[0].value.trim()||!v.choiceInputs[1].value.trim()||!v.correct){message(v.status,"Complete chapter, question, at least two options, and correct answer.",true);return}message(v.status,"Saving question...");const {data:q,error:qerr}=await db.from("questions").insert({chapter_id:v.chapter,topic:v.topic||null,difficulty:v.difficulty,question_text:v.question.trim(),explanation:v.explanation||null,reference_text:v.reference||null,is_published:v.published}).select("id").single();if(qerr){message(v.status,qerr.message,true);return}
+const rows=v.choiceInputs.filter(x=>x.value.trim()).map((x)=>({question_id:q.id,choice_label:String.fromCharCode(65+v.choiceInputs.indexOf(x)),choice_text:x.value.trim(),sort_order:v.choiceInputs.indexOf(x)+1}));const {data:choices,error:cerr}=await db.from("answer_choices").insert(rows).select("id,choice_label");if(cerr){message(v.status,"Question saved, but choices failed: "+cerr.message,true);return}
+const correctChoice=choices.find(c=>c.choice_label===v.correct);if(!correctChoice){message(v.status,"Question and choices saved, but correct option could not be linked.",true);return}
+const {error:kerr}=await db.from("question_keys").insert({question_id:q.id,correct_choice_id:correctChoice.id,explanation:v.explanation||null});if(kerr){message(v.status,"Question and choices saved, but answer key failed: "+kerr.message,true);return}message(v.status,"Question, choices, and answer key saved successfully.");}
+showLibrary();
 </script>
-
 </body>
 </html>
