@@ -35,16 +35,59 @@ const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const content=document.getElementById("content");
-let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null;
+let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
-async function showLibrary(){content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async function showLibrary(){leaveStudyArea();content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
 async function loadChapters(bookId,title){activeBookId=bookId;content.replaceChildren(el("h2","",title+" — Chapters"));const {data,error}=await db.from("chapters").select("id,chapter_number,title,description").eq("book_id",bookId).eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length)content.append(el("p","muted","No published chapters available yet."));(data||[]).forEach(c=>{const box=el("div","item");box.append(el("h3","","Chapter "+c.chapter_number+": "+c.title),el("p","muted",c.description||""));const btn=el("button","","Practice questions");btn.onclick=()=>loadChapterQuestions(c.id,c.title);box.append(btn);content.append(box)});const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back)}
 
 function baghdadDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function fmtMinutes(seconds){const m=Math.floor((seconds||0)/60);return Math.floor(m/60)+"h "+(m%60)+"m"}
-function showStudentLogin(){content.replaceChildren(el("h2","","Student Sign In"));const email=el("input");email.type="email";email.placeholder="Email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const btn=el("button","","Sign in");btn.onclick=async()=>{message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value,password:pass.value});if(error){message(status,error.message,true);return}studentUser=data.user;showStudyDashboard()};content.append(email,pass,btn,status,el("p","muted","Use your registered student account. Student registration can be enabled separately."))}
+async function startStudyTracking(){
+ if(!autoStudyMode||studyTransition)return;
+ if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
+ if(!studentUser)return;
+ studyTransition=true;
+ try{
+  const today=baghdadDate();
+  const {data:openRows,error}=await db.from("study_sessions").select("id,started_at,study_date,duration_seconds").eq("user_id",studentUser.id).is("ended_at",null).order("started_at",{ascending:false});
+  if(error)throw error;
+  for(const old of (openRows||[])){
+   if(old.study_date===today){activeStudySession=old;return}
+   const started=new Date(old.started_at);
+   const midnightUtc=new Date(today+"T00:00:00+03:00");
+   const seconds=Math.max(0,Math.floor((midnightUtc-started)/1000));
+   const {error:closeError}=await db.from("study_sessions").update({ended_at:midnightUtc.toISOString(),duration_seconds:seconds}).eq("id",old.id);
+   if(closeError)throw closeError;
+  }
+  const {data,error:insertError}=await db.from("study_sessions").insert({user_id:studentUser.id,study_date:today,started_at:new Date().toISOString(),duration_seconds:0}).select("id,started_at,study_date,duration_seconds").single();
+  if(insertError)throw insertError;
+  activeStudySession=data;
+ }catch(e){console.error("Study timer:",e.message)}
+ finally{studyTransition=false}
+}
+async function stopStudyTracking(){
+ if(!activeStudySession||studyTransition)return;
+ studyTransition=true;
+ try{
+  const session=activeStudySession;
+  const now=new Date();
+  const dayEnd=new Date(session.study_date+"T00:00:00+03:00");
+  dayEnd.setDate(dayEnd.getDate()+1);
+  const end=now>dayEnd?dayEnd:now;
+  const seconds=Math.max(0,Math.floor((end-new Date(session.started_at))/1000));
+  const {error}=await db.from("study_sessions").update({ended_at:end.toISOString(),duration_seconds:seconds}).eq("id",session.id);
+  if(error)throw error;
+  activeStudySession=null;
+ }catch(e){console.error("Could not stop study timer:",e.message)}
+ finally{studyTransition=false}
+}
+function enterStudyArea(){autoStudyMode=true;startStudyTracking()}
+function leaveStudyArea(){autoStudyMode=false;stopStudyTracking()}
+window.addEventListener("pagehide",()=>{if(activeStudySession){const session=activeStudySession;const now=new Date();const dayEnd=new Date(session.study_date+"T00:00:00+03:00");dayEnd.setDate(dayEnd.getDate()+1);const end=now>dayEnd?dayEnd:now;const seconds=Math.max(0,Math.floor((end-new Date(session.started_at))/1000));db.from("study_sessions").update({ended_at:end.toISOString(),duration_seconds:seconds}).eq("id",session.id)}});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&autoStudyMode)startStudyTracking();});
+function showStudentLogin(){content.replaceChildren(el("h2","","Student Sign In"));const email=el("input");email.type="email";email.placeholder="Email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const btn=el("button","","Sign in");btn.onclick=async()=>{message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value,password:pass.value});if(error){message(status,error.message,true);return}studentUser=data.user;if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard()};content.append(email,pass,btn,status,el("p","muted","Use your registered student account. Student registration can be enabled separately."))}
 async function showStudyDashboard(){
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  if(!studentUser){showStudentLogin();return}
@@ -68,11 +111,11 @@ async function showStudyDashboard(){
  const logout=el("button","secondary","Sign out");logout.onclick=async()=>{if(activeStudySession){message(timerStatus,"Pause and save your active session before signing out.",true);return}await db.auth.signOut();studentUser=null;showStudentLogin()};
  content.append(goalBox,timer,el("p","muted","A question is counted once per user per Baghdad calendar day. Repeated attempts do not increase the daily MCQ total."),logout);
 }
-async function showQuestionBank(){content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a published chapter to browse its questions."));const {data,error}=await db.from("chapters").select("id,chapter_number,title").eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published chapters available."));return}data.forEach(c=>{const b=el("button","","Chapter "+c.chapter_number+": "+c.title);b.onclick=()=>loadChapterQuestions(c.id,c.title);content.append(b)})}
-async function loadChapterQuestions(chapterId,title){activeChapterId=chapterId;content.replaceChildren(el("h2","",title+" — MCQs"));const {data,error}=await db.from("questions").select("id,topic,question_text,difficulty,explanation,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published questions in this chapter yet."));return}
+async function showQuestionBank(){enterStudyArea();content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a published chapter to browse its questions."));const {data,error}=await db.from("chapters").select("id,chapter_number,title").eq("is_published",true).order("sort_order");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published chapters available."));return}data.forEach(c=>{const b=el("button","","Chapter "+c.chapter_number+": "+c.title);b.onclick=()=>loadChapterQuestions(c.id,c.title);content.append(b)})}
+async function loadChapterQuestions(chapterId,title){enterStudyArea();activeChapterId=chapterId;content.replaceChildren(el("h2","",title+" — MCQs"));const {data,error}=await db.from("questions").select("id,topic,question_text,difficulty,explanation,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published questions in this chapter yet."));return}
 for(const q of data){const box=el("div","item");box.append(el("p","muted",[q.topic,q.difficulty].filter(Boolean).join(" · ")),el("h3","",q.question_text));const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");if(choiceError){box.append(el("p","",choiceError.message));}else (choices||[]).forEach(c=>box.append(el("div","option",c.choice_label+". "+c.choice_text)));const completed=el("button","secondary","Mark completed for today");completed.onclick=async()=>{if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}if(!studentUser){showStudentLogin();return}const {error}=await db.from("daily_question_activity").upsert({user_id:studentUser.id,question_id:q.id,is_correct:null,activity_date:baghdadDate()},{onConflict:"user_id,question_id,activity_date",ignoreDuplicates:true});if(error){alert("Could not save activity: "+error.message);return}completed.textContent="Completed today ✓";completed.disabled=true};box.append(completed,el("p","muted","Answer explanations are available after secure answer-checking is enabled."));content.append(box)}
 }
-function showAdmin(){content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
+function showAdmin(){leaveStudyArea();content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
 async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
 const form=el("div","item");form.append(el("h3","","Create a question"));
