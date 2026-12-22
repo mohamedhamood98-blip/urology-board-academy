@@ -269,9 +269,9 @@ async function loadPartExam(chapters,partTitle){
  if(error||!all?.length){alert(error?.message||"No questions available in this part.");return}
  const selected=all.slice().sort(()=>Math.random()-.5).slice(0,Math.min(25,all.length));
  enterStudyArea();setWelcomeVisible(false);hideCurrentBookmark();
- let index=0,score=0,answered=0,locked=false;
+ let index=0,score=0,answered=0,locked=false;const answers=[];
  const root=el("div","mcq-shell");const heading=el("h2","","Exam Mode · "+partTitle);
- const info=el("p","muted","25-question maximum · Feedback is shown at the end.");
+ const info=el("p","muted","Up to 25 questions · Correct answers and explanations appear after the exam.");
  const qline=el("h3","mcq-question","");const options=el("div","");const status=el("p","status","");
  const progress=el("div","mcq-progress"),fill=el("span");progress.append(fill);
  const nav=el("div","mcq-navigation");const submit=el("button","","Submit answer"),next=el("button","secondary","Next");
@@ -293,7 +293,9 @@ async function loadPartExam(chapters,partTitle){
    const {data:res,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:chosen.value});
    const row=Array.isArray(res)?res[0]:res;
    if(rpcError||!row){submit.disabled=false;message(status,rpcError?.message||"Could not check answer.",true);return}
+   const picked=choices.find(c=>c.id===chosen.value);
    if(row.is_correct)score++;answered++;locked=true;
+   answers.push({question:q.question_text,selected:(picked?.choice_label||"")+" "+(picked?.choice_text||""),correct:(row.correct_choice_label||"")+" "+(row.correct_choice_text||""),isCorrect:!!row.is_correct,explanation:row.explanation||q.explanation||""});
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    message(status,"Answer recorded. Continue to the next question.");
    submit.classList.add("hidden");next.classList.remove("hidden");
@@ -302,6 +304,7 @@ async function loadPartExam(chapters,partTitle){
   next.onclick=()=>{
    if(index<selected.length-1){index++;render();return}
    content.replaceChildren(el("h2","","Exam Results · "+partTitle),el("div","stat","Score: "+score+" / "+answered+" ("+(answered?Math.round(score/answered*100):0)+"%)"),el("p","muted","Unanswered questions: "+(selected.length-answered)));
+   answers.forEach((a,i)=>{const card=el("div","item");card.append(el("p","muted","Question "+(i+1)),el("p","",a.question),el("p","", "Your answer: "+a.selected),el("p","", "Correct answer: "+a.correct),el("p","muted",a.explanation));const result=el("strong","",a.isCorrect?"Correct":"Incorrect");result.style.color=a.isCorrect?"#16a34a":"#dc2626";card.prepend(result);content.append(card)});
    const again=el("button","","Back to Parts");again.onclick=showHomeDashboard;content.append(again);
   };
  }
