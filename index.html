@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Urology Board Academy</title>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-family:Arial,sans-serif;background:#f4f7fb;color:#172b4d}
@@ -11,48 +12,131 @@ header{background:#102a43;color:white;padding:25px 18px;text-align:center}
 header h1{margin:0;font-size:25px}
 header p{color:#cbd5e1}
 main{max-width:900px;margin:25px auto;padding:15px}
-.welcome{background:white;padding:24px;border-radius:14px;text-align:center;box-shadow:0 3px 15px #0001}
+.welcome,.card{background:white;padding:22px;border-radius:14px;box-shadow:0 3px 15px #0001}
+.welcome{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:22px}
-.card{background:white;padding:22px;border-radius:14px;box-shadow:0 3px 12px #0001}
 .card h2{color:#087e8b;font-size:19px}
 .card p{color:#64748b;line-height:1.5}
-button{background:#087e8b;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px}
+button{background:#087e8b;color:white;border:0;padding:12px 18px;border-radius:8px;font-size:15px;cursor:pointer}
+#connection{margin-top:15px;font-weight:bold}
+#booksList{margin-top:20px;text-align:left}
+.book{background:#f4f7fb;padding:12px;margin:8px 0;border-radius:8px}
 footer{text-align:center;padding:25px;color:#64748b}
 </style>
 </head>
+
 <body>
+
 <header>
 <h1>Urology Board Academy</h1>
 <p>Advanced Medical Education for Urology Professionals</p>
 </header>
+
 <main>
+
 <section class="welcome">
 <h2>Welcome to Urology Board Academy</h2>
 <p>Your learning platform for urology board preparation.</p>
+
+<button onclick="testConnection()">Test Database Connection</button>
+<div id="connection">Database: Not tested</div>
 </section>
+
 <div class="grid">
+
 <div class="card">
 <h2>📚 Medical Library</h2>
 <p>Explore urology lectures and educational resources.</p>
-<button onclick="alert('Medical Library coming soon')">Open Library</button>
+<button onclick="loadBooks()">Open Library</button>
 </div>
+
 <div class="card">
 <h2>❓ Question Bank</h2>
 <p>Practice high-yield urology MCQs.</p>
 <button onclick="alert('Question Bank coming soon')">Open Questions</button>
 </div>
+
 <div class="card">
 <h2>📝 Examinations</h2>
 <p>Test your knowledge with interactive examinations.</p>
 <button onclick="alert('Examinations coming soon')">Start Exam</button>
 </div>
+
 <div class="card">
 <h2>👤 Admin Dashboard</h2>
 <p>Manage educational content and questions.</p>
-<button onclick="alert('Admin Dashboard coming soon')">Admin Login</button>
+<button onclick="alert('Admin Login coming soon')">Admin Login</button>
 </div>
+
 </div>
+
+<div id="booksList"></div>
+
 </main>
+
 <footer>© 2026 Urology Board Academy</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+const SUPABASE_URL = "https://hymvogxbljtqezplpvlm.supabase.co";
+
+const SUPABASE_KEY = "sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
+
+const db = window.supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+async function testConnection() {
+  const status = document.getElementById("connection");
+  status.textContent = "Connecting...";
+
+  const { data, error } = await db
+    .from("books")
+    .select("id")
+    .limit(1);
+
+  if (error) {
+    status.textContent = "Connection failed: " + error.message;
+    status.style.color = "red";
+  } else {
+    status.textContent = "Connected successfully to Supabase!";
+    status.style.color = "green";
+  }
+}
+
+async function loadBooks() {
+  const list = document.getElementById("booksList");
+  list.innerHTML = "Loading books...";
+
+  const { data, error } = await db
+    .from("books")
+    .select("id,title,author,edition,description")
+    .eq("is_published", true)
+    .order("title");
+
+  if (error) {
+    list.textContent = "Error loading books: " + error.message;
+    return;
+  }
+
+  if (!data.length) {
+    list.textContent = "No published books available yet.";
+    return;
+  }
+
+  list.innerHTML = "<h2>Medical Library</h2>";
+
+  data.forEach(book => {
+    const item = document.createElement("div");
+    item.className = "book";
+    item.textContent = book.title +
+      (book.author ? " — " + book.author : "");
+    list.appendChild(item);
+  });
+}
+</script>
+
 </body>
 </html>
