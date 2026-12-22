@@ -49,10 +49,15 @@ body.dark .progress span{background:#2bb7a8}
 body.dark .mcq-feedback.correct{background:#123b2c!important;color:#c9f7dc}
 body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
 
+
+.header-actions{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.bookmark-toggle{background:#526579;margin-top:12px;min-width:48px}
+.bookmark-toggle.saved{background:#d69e2e;color:#172b4d}
+
 </style>
 </head>
 <body>
-<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button></header>
+<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
 <main>
 <section class="panel">
 <h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
@@ -78,6 +83,46 @@ function toggleTheme(){
  localStorage.setItem("uba_theme",next);applyTheme(next);
 }
 applyTheme(localStorage.getItem("uba_theme")||"light");
+
+let currentBookmark=null;
+function getBookmarks(){try{return JSON.parse(localStorage.getItem("uba_bookmarks")||"[]")}catch(e){return []}}
+function setBookmarks(items){localStorage.setItem("uba_bookmarks",JSON.stringify(items))}
+function refreshBookmarkButton(){
+ const b=document.getElementById("bookmarkToggle");
+ if(!b)return;
+ b.classList.toggle("hidden",!currentBookmark);
+ if(!currentBookmark)return;
+ const saved=getBookmarks().some(x=>x.questionId===currentBookmark.questionId);
+ b.textContent=saved?"★":"☆";
+ b.classList.toggle("saved",saved);
+ b.title=saved?"Remove bookmark":"Bookmark this question";
+ b.setAttribute("aria-label",b.title);
+}
+function toggleCurrentBookmark(){
+ if(!currentBookmark)return;
+ const items=getBookmarks();
+ const exists=items.some(x=>x.questionId===currentBookmark.questionId);
+ setBookmarks(exists?items.filter(x=>x.questionId!==currentBookmark.questionId):[...items,currentBookmark]);
+ refreshBookmarkButton();
+}
+function hideCurrentBookmark(){currentBookmark=null;refreshBookmarkButton()}
+async function showBookmarkedQuestions(){
+ leaveStudyArea();
+ const items=getBookmarks();
+ content.replaceChildren(el("h2","","Bookmarked Questions"),el("p","muted","Saved on this browser for later review."));
+ if(!items.length){content.append(el("p","muted","No bookmarked questions yet."));const b=el("button","secondary","Back to Question Bank");b.onclick=showQuestionBank;content.append(b);return}
+ items.forEach(item=>{
+  const card=el("div","item");
+  card.append(el("p","muted",item.chapterTitle||"Saved MCQ"),el("p","",item.questionText||"Question"));
+  const open=el("button","","Open question");
+  open.onclick=()=>loadChapterQuestions(item.chapterId,item.chapterTitle||"Chapter",item.questionId);
+  const remove=el("button","secondary","Remove bookmark");
+  remove.onclick=()=>{setBookmarks(getBookmarks().filter(x=>x.questionId!==item.questionId));showBookmarkedQuestions()};
+  card.append(open,remove);content.append(card);
+ });
+ const back=el("button","secondary","Back to Question Bank");back.onclick=showQuestionBank;content.append(back);
+}
+
 
 let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
@@ -197,15 +242,16 @@ async function showStudyDashboard(){
  content.append(goalBox,timer,el("p","muted","A question is counted once per user per Baghdad calendar day. Repeated attempts do not increase the daily MCQ total."),logout);
 }
 async function showQuestionBank(){
- enterStudyArea();
+ hideCurrentBookmark();enterStudyArea();
  content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a chapter from the complete Campbell 11 index."));
+ const savedBtn=el("button","secondary","☆ Bookmarked questions ("+getBookmarks().length+")");savedBtn.onclick=showBookmarkedQuestions;content.append(savedBtn);
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
  if(!data?.length){content.append(el("p","muted","No published chapters available."));return}
  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title));
  content.append(ui.search,ui.count,ui.list);
 }
-async function loadChapterQuestions(chapterId,title){
+async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  enterStudyArea();activeChapterId=chapterId;
  content.replaceChildren();
  const shell=el("div","mcq-shell");
@@ -237,10 +283,11 @@ async function loadChapterQuestions(chapterId,title){
   if(activityError){message(status,"Could not load today's saved answers: "+activityError.message,true);return}
   (activity||[]).forEach(x=>activityByQuestion.set(x.question_id,x));
  }
- let index=0;
+ let index=Math.max(0,targetQuestionId?questions.findIndex(q=>q.id===targetQuestionId):0);
  let choicesCache=new Map();
  async function renderQuestion(){
   const q=questions[index];
+  currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};refreshBookmarkButton();
   count.textContent="Question "+(index+1)+" of "+questions.length;
   difficulty.textContent=[q.topic,q.difficulty].filter(Boolean).join(" · ");
   progressFill.style.width=((index+1)/questions.length*100)+"%";
@@ -304,7 +351,7 @@ async function loadChapterQuestions(chapterId,title){
  }
  previous.onclick=async()=>{if(index>0){index--;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}};
  next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{message(status,"You have reached the end of this chapter.");next.disabled=true}};
- back.onclick=showQuestionBank;
+ back.onclick=()=>{hideCurrentBookmark();showQuestionBank()};
  await renderQuestion();
 }
 
