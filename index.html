@@ -2,7 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">\n<meta name="theme-color" content="#102a43">
+<meta name="description" content="Urology Board Academy — interactive Campbell-Walsh board preparation.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/icon.svg">
+
 <title>Urology Board Academy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -557,5 +562,12 @@ const correctChoice=choices.find(c=>c.choice_label===v.correct);if(!correctChoic
 const {error:kerr}=await db.from("question_keys").insert({question_id:q.id,correct_choice_id:correctChoice.id,explanation:v.explanation||null});if(kerr){message(v.status,"Question and choices saved, but answer key failed: "+kerr.message,true);return}message(v.status,"Question, choices, and answer key saved successfully.");}
 showHomeDashboard();
 </script>
-</body>
+<script>
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(err => console.warn("PWA setup:", err));
+  });
+}
+</script>
+\n</body>
 </html>
