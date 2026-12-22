@@ -119,10 +119,11 @@ async function loadChapterQuestions(chapterId,title){
  if(error){content.append(el("p","",error.message));return}
  if(!questions?.length){content.append(el("p","muted","No published questions in this chapter yet."));return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
- let completedIds=new Set();
+ const activityByQuestion=new Map();
  if(studentUser){
-  const {data:activity}=await db.from("daily_question_activity").select("question_id").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
-  completedIds=new Set((activity||[]).map(x=>x.question_id));
+  const {data:activity,error:activityError}=await db.from("daily_question_activity").select("question_id,selected_choice_id").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
+  if(activityError){content.append(el("p","status", "Could not load today's saved answers: "+activityError.message));return}
+  (activity||[]).forEach(x=>activityByQuestion.set(x.question_id,x));
  }
  for(const q of questions){
   const box=el("div","item");
@@ -134,13 +135,31 @@ async function loadChapterQuestions(chapterId,title){
   (choices||[]).forEach(c=>{
    const option=el("label","option");
    const radio=el("input");radio.type="radio";radio.name=radioName;radio.value=c.id;
-   radio.disabled=completedIds.has(q.id);
+   const savedActivity=activityByQuestion.get(q.id);
+   if(savedActivity?.selected_choice_id===c.id)radio.checked=true;
+   radio.disabled=!!savedActivity?.selected_choice_id;
    option.append(radio,document.createTextNode(c.choice_label+". "+c.choice_text));
    group.append(option);
   });
   box.append(group);
-  const submit=el("button","",completedIds.has(q.id)?"Review / submit again":"Submit answer");
-  const status=el("p","status",completedIds.has(q.id)?"Already counted in today's target. You may review your answer.":"");
+  const savedActivity=activityByQuestion.get(q.id);
+  const hasSavedAnswer=!!savedActivity?.selected_choice_id;
+  const submit=el("button","",hasSavedAnswer?"Completed today ✓":"Submit answer");
+  submit.disabled=hasSavedAnswer;
+  const status=el("p","status",savedActivity?"Already counted in today's target.":"");
+  if(hasSavedAnswer){
+   const {data:savedResult,error:savedError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:savedActivity.selected_choice_id});
+   const savedFeedback=Array.isArray(savedResult)?savedResult[0]:savedResult;
+   if(savedError||!savedFeedback){
+    message(status,"Today's answer is saved, but feedback could not be restored: "+(savedError?.message||"No feedback returned."),true);
+   }else{
+    const resultBox=el("div","item",savedFeedback.is_correct?"Correct ✓":"Incorrect ✗");
+    resultBox.style.background=savedFeedback.is_correct?"#e8f7ee":"#fff1f0";
+    box.append(resultBox,
+     el("p","","Correct answer: "+savedFeedback.correct_choice_label+". "+savedFeedback.correct_choice_text),
+     el("p","",savedFeedback.explanation||"No explanation has been added yet."));
+   }
+  }
   submit.onclick=async()=>{
    const selected=group.querySelector('input[name="'+radioName+'"]:checked');
    if(!selected){message(status,"Please select an answer first.",true);return}
@@ -151,7 +170,7 @@ async function loadChapterQuestions(chapterId,title){
    if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
    const feedback=Array.isArray(result)?result[0]:result;
    if(!feedback){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
-   completedIds.add(q.id);
+   activityByQuestion.set(q.id,{question_id:q.id,selected_choice_id:selected.value});
    const correct=el("div","item",feedback.is_correct?"Correct ✓":"Incorrect ✗");
    correct.style.background=feedback.is_correct?"#e8f7ee":"#fff1f0";
    const answer=el("p","", "Correct answer: "+feedback.correct_choice_label+". "+feedback.correct_choice_text);
@@ -174,7 +193,7 @@ async function adminSignIn(email,password,status){message(status,"Signing in..."
 async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
 const form=el("div","item");form.append(el("h3","","Create a question"));
 const chapter=el("select");chapter.append(el("option","","Select chapter"));const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").order("sort_order");if(error){content.append(el("p","",error.message));return}chapters?.forEach(c=>{const o=el("option","", "Chapter "+c.chapter_number+": "+c.title);o.value=c.id;chapter.append(o)});
-const topic=el("input");topic.placeholder="Topic (e.g. Pelvic anatomy)";const difficulty=el("select");["Easy","Medium","Hard"].forEach(x=>{const o=el("option","",x);o.value=x.toLowerCase();difficulty.append(o)});
+const topic=el("input");topic.placeholder="Topic (e.g. Pelvic anatomy)";const difficulty=el("select");[["Easy","easy"],["Moderate","moderate"],["Difficult","difficult"]].forEach(([label,value])=>{const o=el("option","",label);o.value=value;difficulty.append(o)});
 const question=el("textarea");question.rows=3;question.placeholder="Write the MCQ stem";
 const choiceInputs=[];for(let i=0;i<5;i++){const inp=el("input");inp.placeholder="Option "+String.fromCharCode(65+i)+(i<2?" (required)":"");choiceInputs.push(inp)}
 const correct=el("select");correct.append(el("option","","Select correct option"));["A","B","C","D","E"].forEach(x=>{const o=el("option","",x);o.value=x;correct.append(o)});
