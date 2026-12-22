@@ -106,6 +106,7 @@ async function testConnection() {
   }
 }
 
+
 async function loadBooks() {
   const list = document.getElementById("booksList");
   list.innerHTML = "Loading books...";
@@ -121,21 +122,78 @@ async function loadBooks() {
     return;
   }
 
+  list.innerHTML = "<h2>Medical Library</h2>";
+
   if (!data.length) {
     list.textContent = "No published books available yet.";
     return;
   }
 
-  list.innerHTML = "<h2>Medical Library</h2>";
-
   data.forEach(book => {
     const item = document.createElement("div");
     item.className = "book";
-    item.textContent = book.title +
-      (book.author ? " — " + book.author : "");
+
+    const title = document.createElement("h3");
+    title.textContent = book.title;
+
+    const details = document.createElement("p");
+    details.textContent =
+      (book.author || "") + " | " + (book.edition || "");
+
+    const button = document.createElement("button");
+    button.textContent = "View Chapters";
+    button.onclick = () => loadChapters(book.id, book.title);
+
+    item.appendChild(title);
+    item.appendChild(details);
+    item.appendChild(button);
     list.appendChild(item);
   });
 }
+
+async function loadChapters(bookId, bookTitle) {
+  const list = document.getElementById("booksList");
+  list.innerHTML = "<h2>" + bookTitle + " — Chapters</h2>";
+
+  const { data, error } = await db
+    .from("chapters")
+    .select("id,chapter_number,title,description")
+    .eq("book_id", bookId)
+    .eq("is_published", true)
+    .order("sort_order");
+
+  if (error) {
+    list.textContent = "Error loading chapters: " + error.message;
+    return;
+  }
+
+  if (!data.length) {
+    list.innerHTML += "<p>No published chapters available yet.</p>";
+    return;
+  }
+
+  data.forEach(chapter => {
+    const item = document.createElement("div");
+    item.className = "book";
+
+    const title = document.createElement("h3");
+    title.textContent =
+      "Chapter " + chapter.chapter_number + ": " + chapter.title;
+
+    const description = document.createElement("p");
+    description.textContent = chapter.description || "";
+
+    item.appendChild(title);
+    item.appendChild(description);
+    list.appendChild(item);
+  });
+
+  const back = document.createElement("button");
+  back.textContent = "Back to Library";
+  back.onclick = loadBooks;
+  list.appendChild(back);
+}
+
 </script>
 
 </body>
