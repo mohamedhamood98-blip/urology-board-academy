@@ -18,10 +18,41 @@ label{font-weight:bold;font-size:14px}.muted{color:#64748b}.status{margin:10px 0
 .option input{width:auto;margin:0 8px 0 0}.hidden{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.stat{background:#eaf4f6;padding:16px;border-radius:10px}.stat strong{display:block;font-size:25px;color:#087e8b;margin-top:6px}.progress{height:12px;background:#e2e8f0;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:#087e8b;width:0}footer{text-align:center;padding:22px;color:#64748b}
 .part-section{border:1px solid #dbe3ec;border-radius:12px;margin:14px 0;overflow:hidden}.part-heading{background:#eaf4f6;padding:13px 15px;margin:0;color:#102a43}.chapter-list{padding:8px 14px}.chapter-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #edf1f5;padding:10px 0}.chapter-row:last-child{border-bottom:0}.chapter-row h4{margin:0 0 4px;font-size:15px}.chapter-row p{margin:0;font-size:13px}.chapter-search{margin:12px 0 16px}.count-label{font-size:13px;color:#64748b;margin:4px 0 10px}
+
+:root{color-scheme:light;--page:#f3f6fa;--surface:#fff;--text:#172b4d;--muted:#64748b;--item:#f4f7fb;--border:#dbe3ec;--soft:#eaf4f6;--header:#102a43}
+body{background:var(--page);color:var(--text)}
+header{background:var(--header)}
+.panel,.card{background:var(--surface);color:var(--text)}
+h2{color:#087e8b}
+.muted,.count-label{color:var(--muted)}
+.item,.option{background:var(--item);color:var(--text);border-color:var(--border)}
+.part-section{border-color:var(--border)}
+.part-heading{background:var(--soft);color:var(--text)}
+.chapter-row{border-color:var(--border)}
+input,select,textarea{background:var(--surface);color:var(--text);border-color:var(--border)}
+.theme-toggle{background:#526579;margin-top:12px}
+.mcq-shell{max-width:760px;margin:0 auto}
+.mcq-topline{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.mcq-progress{height:8px;background:var(--border);border-radius:20px;overflow:hidden;margin:12px 0 18px}
+.mcq-progress span{display:block;height:100%;background:#087e8b}
+.mcq-question{font-size:20px;line-height:1.55;margin:12px 0 20px}
+.mcq-option{display:flex;align-items:flex-start;gap:10px;padding:14px;margin:10px 0;background:var(--item);border:1px solid var(--border);border-radius:10px;cursor:pointer;line-height:1.5}
+.mcq-option input{width:auto;margin:3px 0 0;flex:0 0 auto}
+.mcq-option:has(input:checked){border-color:#087e8b;outline:1px solid #087e8b}
+.mcq-feedback{padding:14px;border-radius:10px;margin-top:14px}
+.mcq-navigation{display:flex;justify-content:space-between;gap:10px;margin-top:20px}
+.mcq-navigation button{min-width:110px}
+body.dark{color-scheme:dark;--page:#0b1220;--surface:#111c2e;--text:#e5edf7;--muted:#9aabc0;--item:#1b2940;--border:#33445d;--soft:#20344b;--header:#080f1b}
+body.dark .stat{background:#1b3546}
+body.dark .progress{background:#33445d}
+body.dark .progress span{background:#2bb7a8}
+body.dark .mcq-feedback.correct{background:#123b2c!important;color:#c9f7dc}
+body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
+
 </style>
 </head>
 <body>
-<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p></header>
+<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button></header>
 <main>
 <section class="panel">
 <h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
@@ -36,6 +67,18 @@ const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const content=document.getElementById("content");
+
+function applyTheme(mode){
+ document.body.classList.toggle("dark",mode==="dark");
+ const b=document.getElementById("themeToggle");
+ if(b)b.textContent=mode==="dark"?"☀️ Light mode":"🌙 Dark mode";
+}
+function toggleTheme(){
+ const next=document.body.classList.contains("dark")?"light":"dark";
+ localStorage.setItem("uba_theme",next);applyTheme(next);
+}
+applyTheme(localStorage.getItem("uba_theme")||"light");
+
 let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
@@ -164,80 +207,107 @@ async function showQuestionBank(){
 }
 async function loadChapterQuestions(chapterId,title){
  enterStudyArea();activeChapterId=chapterId;
- content.replaceChildren(el("h2","",title+" — MCQs"));
+ content.replaceChildren();
+ const shell=el("div","mcq-shell");
+ const heading=el("h2","",title+" — MCQs");
+ const top=el("div","mcq-topline");
+ const count=el("p","muted","Loading questions...");
+ const difficulty=el("p","muted","");
+ const progress=el("div","mcq-progress");const progressFill=el("span");progress.append(progressFill);
+ const questionText=el("h3","mcq-question","");
+ const choicesBox=el("div","");
+ const feedbackBox=el("div","");
+ const explanationBox=el("div","");
+ const status=el("p","status","");
+ const nav=el("div","mcq-navigation");
+ const previous=el("button","secondary","← Previous");
+ const next=el("button","","Next →");
+ const back=el("button","secondary","Back to chapters");
+ nav.append(previous,next);
+ top.append(count,difficulty);
+ shell.append(heading,top,progress,questionText,choicesBox,feedbackBox,explanationBox,status,nav,back);
+ content.append(shell);
  const {data:questions,error}=await db.from("questions").select("id,topic,question_text,difficulty").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");
- if(error){content.append(el("p","",error.message));return}
- if(!questions?.length){content.append(el("p","muted","No published questions in this chapter yet."));return}
+ if(error){message(status,"Could not load questions: "+error.message,true);return}
+ if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  const activityByQuestion=new Map();
  if(studentUser){
   const {data:activity,error:activityError}=await db.from("daily_question_activity").select("question_id,selected_choice_id").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
-  if(activityError){content.append(el("p","status", "Could not load today's saved answers: "+activityError.message));return}
+  if(activityError){message(status,"Could not load today's saved answers: "+activityError.message,true);return}
   (activity||[]).forEach(x=>activityByQuestion.set(x.question_id,x));
  }
- for(const q of questions){
-  const box=el("div","item");
-  box.append(el("p","muted",[q.topic,q.difficulty].filter(Boolean).join(" · ")),el("h3","",q.question_text));
-  const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
-  if(choiceError){box.append(el("p","",choiceError.message));content.append(box);continue}
+ let index=0;
+ let choicesCache=new Map();
+ async function renderQuestion(){
+  const q=questions[index];
+  count.textContent="Question "+(index+1)+" of "+questions.length;
+  difficulty.textContent=[q.topic,q.difficulty].filter(Boolean).join(" · ");
+  progressFill.style.width=((index+1)/questions.length*100)+"%";
+  questionText.textContent=q.question_text;
+  choicesBox.replaceChildren();feedbackBox.replaceChildren();explanationBox.replaceChildren();
+  status.textContent="";
+  previous.disabled=index===0;
+  next.textContent=index===questions.length-1?"Finish chapter":"Next →";
+  let choices=choicesCache.get(q.id);
+  if(!choices){
+   const {data,error}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
+   if(error){message(status,"Could not load choices: "+error.message,true);return}
+   choices=data||[];choicesCache.set(q.id,choices);
+  }
   const group=el("div","");
-  const radioName="answer_"+q.id;
-  (choices||[]).forEach(c=>{
-   const option=el("label","option");
-   const radio=el("input");radio.type="radio";radio.name=radioName;radio.value=c.id;
-   const savedActivity=activityByQuestion.get(q.id);
-   if(savedActivity?.selected_choice_id===c.id)radio.checked=true;
-   radio.disabled=!!savedActivity?.selected_choice_id;
+  const saved=activityByQuestion.get(q.id);
+  choices.forEach(c=>{
+   const option=el("label","mcq-option");
+   const radio=el("input");radio.type="radio";radio.name="answer_"+q.id;radio.value=c.id;
+   if(saved?.selected_choice_id===c.id)radio.checked=true;
+   radio.disabled=!!saved?.selected_choice_id;
    option.append(radio,document.createTextNode(c.choice_label+". "+c.choice_text));
    group.append(option);
   });
-  box.append(group);
-  const savedActivity=activityByQuestion.get(q.id);
-  const hasSavedAnswer=!!savedActivity?.selected_choice_id;
-  const submit=el("button","",hasSavedAnswer?"Completed today ✓":"Submit answer");
-  submit.disabled=hasSavedAnswer;
-  const status=el("p","status",savedActivity?"Already counted in today's target.":"");
-  if(hasSavedAnswer){
-   const {data:savedResult,error:savedError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:savedActivity.selected_choice_id});
-   const savedFeedback=Array.isArray(savedResult)?savedResult[0]:savedResult;
-   if(savedError||!savedFeedback){
-    message(status,"Today's answer is saved, but feedback could not be restored: "+(savedError?.message||"No feedback returned."),true);
-   }else{
-    const resultBox=el("div","item",savedFeedback.is_correct?"Correct ✓":"Incorrect ✗");
-    resultBox.style.background=savedFeedback.is_correct?"#e8f7ee":"#fff1f0";
-    box.append(resultBox,
-     el("p","","Correct answer: "+savedFeedback.correct_choice_label+". "+savedFeedback.correct_choice_text),
-     el("p","",savedFeedback.explanation||"No explanation has been added yet."));
-   }
+  choicesBox.append(group);
+  const submit=el("button","",saved?.selected_choice_id?"Answer saved ✓":"Submit answer");
+  submit.disabled=!!saved?.selected_choice_id;
+  choicesBox.append(submit);
+  if(saved?.selected_choice_id){
+   await showFeedback(q.id,saved.selected_choice_id);
+   message(status,"This question has already been counted toward today's target.");
   }
   submit.onclick=async()=>{
-   const selected=group.querySelector('input[name="'+radioName+'"]:checked');
+   const selected=group.querySelector('input[name="answer_'+q.id+'"]:checked');
    if(!selected){message(status,"Please select an answer first.",true);return}
    if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
    if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title));return}
    submit.disabled=true;message(status,"Checking your answer securely...");
    const {data:result,error:checkError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});
    if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
-   const feedback=Array.isArray(result)?result[0]:result;
-   if(!feedback){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
+   const resultRow=Array.isArray(result)?result[0]:result;
+   if(!resultRow){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
    activityByQuestion.set(q.id,{question_id:q.id,selected_choice_id:selected.value});
-   const correct=el("div","item",feedback.is_correct?"Correct ✓":"Incorrect ✗");
-   correct.style.background=feedback.is_correct?"#e8f7ee":"#fff1f0";
-   const answer=el("p","", "Correct answer: "+feedback.correct_choice_label+". "+feedback.correct_choice_text);
-   const explanation=el("p","",feedback.explanation||"No explanation has been added yet.");
-   box.append(correct,answer,explanation);
    group.querySelectorAll("input").forEach(input=>input.disabled=true);
-   submit.textContent="Completed today ✓";
-   submit.disabled=true;
-   message(status,"Your answer has been checked. This question counts once toward today's target.");
+   submit.textContent="Answer saved ✓";
+   await showFeedback(q.id,selected.value);
+   message(status,"Your answer has been checked and counted once toward today's target.");
   };
-  box.append(submit,status);
-  content.append(box);
  }
- const back=el("button","secondary","Back to chapters");
+ async function showFeedback(questionId,choiceId){
+  const {data:result,error}=await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:choiceId});
+  const row=Array.isArray(result)?result[0]:result;
+  if(error||!row){message(status,"Answer saved, but feedback could not be restored.",true);return}
+  const resultBox=el("div","mcq-feedback "+(row.is_correct?"correct":"incorrect"),row.is_correct?"Correct ✓":"Incorrect ✗");
+  resultBox.style.background=row.is_correct?"#e8f7ee":"#fff1f0";
+  feedbackBox.append(resultBox);
+  explanationBox.append(
+   el("p","","Correct answer: "+row.correct_choice_label+". "+row.correct_choice_text),
+   el("p","",row.explanation||"No explanation has been added yet.")
+  );
+ }
+ previous.onclick=async()=>{if(index>0){index--;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}};
+ next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{message(status,"You have reached the end of this chapter.");next.disabled=true}};
  back.onclick=showQuestionBank;
- content.append(back);
+ await renderQuestion();
 }
+
 function showAdmin(){leaveStudyArea();content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
 async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
