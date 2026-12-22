@@ -79,14 +79,40 @@ body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
 .search-result{padding:13px;border:1px solid var(--border);border-radius:12px;margin:8px 0;background:var(--surface)}
 @media(max-width:520px){.dashboard-grid{grid-template-columns:1fr}.hero-card{padding:18px}.dashboard-value{font-size:23px}}
 
+
+/* Compact hamburger navigation */
+header{position:relative;padding:22px 64px}
+#appMenuToggle{position:absolute;left:14px;top:18px;width:44px;height:44px;margin:0;padding:8px;background:#526579;border-radius:10px;font-size:24px;line-height:1}
+#appMenuToggle:focus-visible,#appMenu button:focus-visible{outline:3px solid #5eead4;outline-offset:3px}
+#appMenuBackdrop{position:fixed;inset:0;background:#02081799;z-index:1000;display:none}
+#appMenuBackdrop.open{display:block}
+#appMenu{position:fixed;z-index:1001;top:0;left:0;height:100dvh;width:min(310px,86vw);padding:22px 18px;background:var(--surface);color:var(--text);box-shadow:8px 0 30px #0003;transform:translateX(-105%);transition:transform .22s ease;overflow-y:auto}
+#appMenu.open{transform:translateX(0)}
+#appMenu .menu-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+#appMenu .menu-heading h2{margin:0;font-size:20px}
+#appMenu button{display:block;width:100%;text-align:left;margin:8px 0;padding:14px 15px}
+#appMenu .menu-close{width:auto;margin:0;padding:7px 12px}
+@media(max-width:520px){header{padding:18px 58px}header h1{font-size:20px}header p{font-size:13px}#appMenuToggle{top:14px;left:10px}}
+@media(prefers-reduced-motion:reduce){#appMenu{transition:none}}
+
 </style>
 </head>
 <body>
-<header><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
+<header><button id="appMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="appMenu" aria-expanded="false" onclick="toggleAppMenu()">☰</button><h1>Urology Board Academy</h1><p>Advanced Medical Education for Urology Professionals</p><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
+<div id="appMenuBackdrop" onclick="closeAppMenu()" aria-hidden="true"></div>
+<aside id="appMenu" aria-label="Main navigation" aria-hidden="true">
+ <div class="menu-heading"><h2>Navigation</h2><button class="secondary menu-close" type="button" onclick="closeAppMenu()" aria-label="Close menu">✕</button></div>
+ <button type="button" onclick="menuAction(testConnection)">Test Database Connection</button>
+ <button class="secondary" type="button" onclick="menuAction(showLibrary)">Medical Library</button>
+ <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
+ <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
+ <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
+ <button class="secondary" type="button" onclick="menuAction(showBookmarkedQuestions)">★ Bookmarked Questions</button>
+</aside>
 <main>
 <section id="welcomePanel" class="panel" style="display:none">
 <h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
-<div class="row"><button onclick="testConnection()">Test Database Connection</button><button class="secondary" onclick="showLibrary()">Medical Library</button><button class="secondary" onclick="showQuestionBank()">Question Bank</button><button class="secondary" onclick="showStudyDashboard()">Study Dashboard</button><button class="secondary" onclick="showAdmin()">Admin Dashboard</button></div>
+<p class="muted">Open the ☰ menu in the top-left corner to navigate the academy.</p>
 <div id="connection" class="status muted">Database: Not tested</div>
 </section>
 <section id="content" class="panel"><h2>Medical Library</h2><p class="muted">Choose a section above to begin.</p></section>
@@ -98,6 +124,12 @@ const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const content=document.getElementById("content");
 function setWelcomeVisible(visible){const panel=document.getElementById("welcomePanel");if(panel)panel.style.display=visible?"":"none";}
+function toggleAppMenu(){const menu=document.getElementById("appMenu");if(menu?.classList.contains("open"))closeAppMenu();else openAppMenu()}
+function openAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");if(!menu||!backdrop)return;menu.classList.add("open");backdrop.classList.add("open");menu.setAttribute("aria-hidden","false");backdrop.setAttribute("aria-hidden","false");toggle?.setAttribute("aria-expanded","true")}
+function closeAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");menu?.classList.remove("open");backdrop?.classList.remove("open");menu?.setAttribute("aria-hidden","true");backdrop?.setAttribute("aria-hidden","true");toggle?.setAttribute("aria-expanded","false")}
+function menuAction(action){closeAppMenu();if(typeof action==="function")action()}
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAppMenu()});
+
 
 
 function applyTheme(mode){
