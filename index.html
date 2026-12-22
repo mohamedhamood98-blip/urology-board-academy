@@ -212,17 +212,8 @@ async function showHomeDashboard(){
  content.replaceChildren();
  const root=el("div","","");root.id="homeDashboard";
  const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
- const hero=el("div","hero-card");
- hero.append(el("h2","","Urology Board Academy"),el("p","",studentUser?.email||"Board preparation dashboard"));
- const nav=el("div","dashboard-grid");
- const libraryBtn=el("button","","Medical Library");libraryBtn.onclick=showLibrary;
- const dailyBtn=el("button","secondary","Daily Study Dashboard");dailyBtn.onclick=showStudyDashboard;
- const markedBtn=el("button","secondary","★ Marked Questions ("+getBookmarks().length+")");markedBtn.onclick=showBookmarkedQuestions;
- const adminBtn=el("button","secondary","Admin Dashboard");adminBtn.onclick=showAdmin;
- [libraryBtn,dailyBtn,markedBtn,adminBtn].forEach(b=>nav.append(b));
- hero.append(nav);root.append(hero);
  const sourcePicker=el("section","source-picker");
- sourcePicker.append(el("h3","","Choose your study source"),el("p","muted","Select a book or question source to open its chapters."));
+ sourcePicker.append(el("h2","","Choose your study source"),el("p","muted","Select a book or question source to open its chapters."));
  const sourceGrid=el("div","source-picker-grid");
  const {data:sourceBooks,error:sourceError}=await db.from("books").select("id,title,author,edition").eq("is_published",true).order("title");
  if(sourceError){sourcePicker.append(el("p","muted","Sources could not be loaded: "+sourceError.message))}
