@@ -95,6 +95,13 @@ header{position:relative;padding:22px 64px}
 @media(max-width:520px){header{padding:18px 58px}header h1{font-size:20px}header p{font-size:13px}#appMenuToggle{top:14px;left:10px}}
 @media(prefers-reduced-motion:reduce){#appMenu{transition:none}}
 
+
+/* Consistent in-page back navigation */
+.view-back-row{display:flex;align-items:center;margin:0 0 14px}
+.view-back{display:inline-flex;align-items:center;gap:8px;margin:0;padding:9px 13px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:10px;font-weight:700}
+.view-back:hover{background:var(--soft)}
+.view-back .back-arrow{font-size:20px;line-height:1}
+
 </style>
 </head>
 <body>
@@ -168,7 +175,7 @@ function hideCurrentBookmark(){currentBookmark=null;refreshBookmarkButton()}
 async function showBookmarkedQuestions(){
  setWelcomeVisible(false);leaveStudyArea();
  const items=getBookmarks();
- content.replaceChildren(el("h2","","Bookmarked Questions"),el("p","muted","Saved on this browser for later review."));
+ content.replaceChildren();addViewBack(content,showQuestionBank,"Question Bank");content.append(el("h2","","Bookmarked Questions"),el("p","muted","Saved on this browser for later review."));
  if(!items.length){content.append(el("p","muted","No bookmarked questions yet."));const b=el("button","secondary","Back to Question Bank");b.onclick=showQuestionBank;content.append(b);return}
  items.forEach(item=>{
   const card=el("div","item");
@@ -185,6 +192,8 @@ async function showBookmarkedQuestions(){
 
 let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+function addViewBack(parent,action,label="Back"){const row=el("div","view-back-row");const btn=el("button","view-back");btn.type="button";const arrow=el("span","back-arrow","←");arrow.setAttribute("aria-hidden","true");btn.append(arrow,document.createTextNode(label));btn.onclick=action;row.append(btn);parent.prepend(row);return row}
+
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
 async function showHomeDashboard(){
@@ -348,7 +357,7 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
 function renderChapterGroups(chapters, onChoose){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
  const count=el("p","count-label",chapters.length+" chapters");
@@ -383,7 +392,7 @@ function renderChapterGroups(chapters, onChoose){
 }
 async function loadChapters(bookId,title){
  activeBookId=bookId;
- content.replaceChildren(el("h2","",title+" — Chapters"),el("p","muted","Browse all chapters grouped by Campbell part, or search by number and title."));
+ content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Browse all chapters grouped by Campbell part, or search by number and title."));
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
  if(!data?.length){content.append(el("p","muted","No published chapters available yet."));return}
@@ -442,7 +451,7 @@ async function showStudyDashboard(){
  setWelcomeVisible(false);
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  if(!studentUser){showStudentLogin();return}
- content.replaceChildren(el("h2","","Daily Study Dashboard"),el("p","muted","Your personal study activity · Baghdad time"));
+ content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Daily Study Dashboard"),el("p","muted","Your personal study activity · Baghdad time"));
  const date=baghdadDate();
  const {data:goal}=await db.from("daily_goals").select("target_mcqs,target_minutes").eq("user_id",studentUser.id).eq("goal_date",date).maybeSingle();
  const target=goal?.target_mcqs||100;
@@ -464,7 +473,7 @@ async function showStudyDashboard(){
 }
 async function showQuestionBank(){
  setWelcomeVisible(false);hideCurrentBookmark();enterStudyArea();
- content.replaceChildren(el("h2","","Question Bank"),el("p","muted","Select a chapter from the complete Campbell 11 index."));
+ content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Question Bank"),el("p","muted","Select a chapter from the complete Campbell 11 index."));
  const savedBtn=el("button","secondary","☆ Bookmarked questions ("+getBookmarks().length+")");savedBtn.onclick=showBookmarkedQuestions;content.append(savedBtn);
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
@@ -474,7 +483,7 @@ async function showQuestionBank(){
 }
 async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  setWelcomeVisible(false);enterStudyArea();activeChapterId=chapterId;
- content.replaceChildren();
+ content.replaceChildren();addViewBack(content,()=>{hideCurrentBookmark();showQuestionBank()},"Question Bank");
  const shell=el("div","mcq-shell");
  const heading=el("h2","",title+" — MCQs");
  const top=el("div","mcq-topline");
@@ -576,9 +585,9 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  await renderQuestion();
 }
 
-function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
+function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
-async function showAdminTools(){content.replaceChildren(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
+async function showAdminTools(){content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
 const form=el("div","item");form.append(el("h3","","Create a question"));
 const chapter=el("select");chapter.append(el("option","","Select chapter"));const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").order("sort_order");if(error){content.append(el("p","",error.message));return}chapters?.forEach(c=>{const o=el("option","", "Chapter "+c.chapter_number+": "+c.title);o.value=c.id;chapter.append(o)});
 const topic=el("input");topic.placeholder="Topic (e.g. Pelvic anatomy)";const difficulty=el("select");[["Easy","easy"],["Moderate","moderate"],["Difficult","difficult"]].forEach(([label,value])=>{const o=el("option","",label);o.value=value;difficulty.append(o)});
