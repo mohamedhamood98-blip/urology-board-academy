@@ -132,6 +132,7 @@ header{position:relative;padding:22px 64px}
 .chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
 
 .chapter-mcq-progress{width:100%;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-heading{font-size:13px;font-weight:800;color:#087e8b;margin-bottom:9px}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:9px;margin-top:6px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
+.chapter-only-progress{width:82px;flex:0 0 82px;text-align:right}.chapter-only-percent{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:6px}.chapter-only-bar{height:7px;width:100%;background:var(--border);border-radius:20px;overflow:hidden}.chapter-only-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}
 </style>
 </head>
 <body>
@@ -402,44 +403,18 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
     const row=el("div","chapter-row chapter-row-clickable");
     const chapterTitle=el("div","chapter-title","Chapter "+c.chapter_number+": "+c.title);
     chapterTitle.style.setProperty("display","block","important");chapterTitle.style.setProperty("color","var(--text)","important");chapterTitle.style.setProperty("font-size","16px","important");chapterTitle.style.setProperty("font-weight","700","important");chapterTitle.style.setProperty("line-height","1.45","important");chapterTitle.style.setProperty("visibility","visible","important");chapterTitle.style.setProperty("opacity","1","important");
-    row.style.setProperty("display","flex","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","var(--surface)","important");row.style.setProperty("color","var(--text)","important");
-    row.append(chapterTitle);
+    row.style.setProperty("display","flex","important");row.style.setProperty("flex-direction","row","important");row.style.setProperty("align-items","center","important");row.style.setProperty("justify-content","space-between","important");row.style.setProperty("gap","12px","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","var(--surface)","important");row.style.setProperty("color","var(--text)","important");
     const topics=topicProgress.get(c.id)||[];
-    const chapterTotal=topics.reduce((n,t)=>n+t.total,0);
-    const chapterDone=topics.reduce((n,t)=>n+t.done,0);
-    if(chapterTotal){
-     const chapterPct=tracking?Math.round(chapterDone/chapterTotal*100):null;
-     const chapterStat=el("div","chapter-mcq-progress",tracking?(chapterDone+"/"+chapterTotal+" MCQs completed · "+chapterPct+"%"):(chapterTotal+" MCQs"));
-     row.append(chapterStat);
-    }
-    const details=el("div","topic-progress-details");
-    details.addEventListener("click",e=>e.stopPropagation());
-    details.addEventListener("keydown",e=>e.stopPropagation());
-    const progressHeading=el("div","topic-progress-heading","Topic progress · "+topics.length+" topics");
-    details.append(progressHeading);
-    if(topics.length){
-     topics.forEach(t=>{
-      const line=el("div","topic-progress-row");
-      const top=el("div","topic-progress-top");
-      const name=el("span","topic-progress-name",t.topic);
-      const value=el("strong","topic-progress-value",tracking?(t.done+"/"+t.total+" · "+Math.round(t.done/t.total*100)+"%"):(t.total+" MCQs"));
-      top.append(name,value);
-      const bar=el("div","topic-progress-bar");
-      const fill=el("span");
-      const pct=tracking&&t.total?Math.round(t.done/t.total*100):0;
-      fill.style.width=pct+"%";bar.append(fill);
-      line.append(top,bar);details.append(line);
-     });
-    }else details.append(el("p","muted","No published MCQs in this chapter yet."));
-    if(!tracking){
-     const login=el("button","secondary topic-progress-login","Sign in to track completion");
-     login.onclick=e=>{e.stopPropagation();showStudentLogin(onLogin)};
-     details.append(login);
-    }
-    row.append(details);
-    if(c.description){const desc=el("div","chapter-description",c.description);desc.style.setProperty("display","block","important");desc.style.setProperty("color","var(--muted)","important");row.append(desc);}
+    const total=topics.reduce((n,t)=>n+t.total,0);
+    const done=topics.reduce((n,t)=>n+t.done,0);
+    const pct=tracking&&total?Math.round(done/total*100):null;
+    const progress=el("div","chapter-only-progress");
+    const value=el("strong","chapter-only-percent",pct===null?"—":pct+"%");
+    const bar=el("div","chapter-only-bar");const fill=el("span");fill.style.width=(pct===null?0:pct)+"%";bar.append(fill);
+    progress.append(value,bar);
+    row.append(chapterTitle,progress);
     row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);row.title="Open chapter";
-    row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.target.closest("details"))return;if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
+    row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
     rows.append(row);
    });
    section.append(heading,rows);list.append(section);
@@ -450,7 +425,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
 }
 async function loadChapters(bookId,title){
  activeBookId=bookId;
- content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Browse chapters and expand Topic MCQ Progress to see your completion for every topic."));
+ content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
  if(!data?.length){content.append(el("p","muted","No published chapters available yet."));return}
@@ -536,7 +511,7 @@ async function showStudyDashboard(){
 }
 async function showQuestionBank(){
  setWelcomeVisible(false);hideCurrentBookmark();enterStudyArea();
- content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Question Bank"),el("p","muted","Select a chapter from the complete Campbell 11 index."));
+ content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Question Bank"),el("p","muted","Select a chapter. Your completion percentage is shown beside each chapter."));
  const savedBtn=el("button","secondary","☆ Bookmarked questions ("+getBookmarks().length+")");savedBtn.onclick=showBookmarkedQuestions;content.append(savedBtn);
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
