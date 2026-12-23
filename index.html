@@ -125,6 +125,12 @@ header{position:relative;padding:22px 64px}
 .chapter-row-clickable h4{display:block!important;margin:0;color:var(--text)!important;font-size:16px;font-weight:700;line-height:1.45;visibility:visible;opacity:1}
 .chapter-row-clickable p{display:block;color:var(--muted)!important}
 
+
+/* Chapter list: render text directly inside clickable chapter cards */
+.chapter-list .chapter-row-clickable{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:62px!important;padding:14px 16px!important;gap:5px!important;color:#17243a!important;background:#fff!important}
+.chapter-list .chapter-row-clickable .chapter-title{display:block!important;visibility:visible!important;opacity:1!important;color:#17243a!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important;margin:0!important}
+.chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
+
 </style>
 </head>
 <body>
@@ -352,14 +358,13 @@ function renderChapterGroups(chapters, onChoose){
    const rows=el("div","chapter-list");
    items.forEach(c=>{
     const row=el("div","chapter-row chapter-row-clickable");
-    const info=el("div","");
-    info.append(el("h4","","Chapter "+c.chapter_number+": "+c.title));
-    if(c.description)info.append(el("p","muted",c.description));
+    const chapterTitle=el("h4","chapter-title","Chapter "+c.chapter_number+": "+c.title);
+    row.append(chapterTitle);
+    if(c.description)row.append(el("p","muted",c.description));
     row.setAttribute("role","button");
     row.setAttribute("tabindex","0");
     row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);
     row.title="Open chapter";
-    row.append(info);
     row.onclick=()=>onChoose(c);
     row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
     rows.append(row);
