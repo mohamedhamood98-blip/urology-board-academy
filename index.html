@@ -352,6 +352,7 @@ function renderChapterGroups(chapters, onChoose){
     row.setAttribute("tabindex","0");
     row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);
     row.title="Open chapter";
+    row.append(info);
     row.onclick=()=>onChoose(c);
     row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
     rows.append(row);
