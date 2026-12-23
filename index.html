@@ -23,7 +23,7 @@ label{font-weight:bold;font-size:14px}.muted{color:#64748b}.status{margin:10px 0
 .option{display:block;padding:12px;margin:8px 0;background:#f4f7fb;border:1px solid #dbe3ec;border-radius:8px;cursor:pointer}
 .option input{width:auto;margin:0 8px 0 0}.hidden{display:none}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.stat{background:#eaf4f6;padding:16px;border-radius:10px}.stat strong{display:block;font-size:25px;color:#087e8b;margin-top:6px}.progress{height:12px;background:#e2e8f0;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:#087e8b;width:0}footer{text-align:center;padding:22px;color:#64748b}
-.part-section{border:1px solid #dbe3ec;border-radius:12px;margin:14px 0;overflow:hidden}.part-heading{background:#eaf4f6;padding:13px 15px;margin:0;color:#102a43}.chapter-list{padding:8px 14px}.chapter-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #edf1f5;padding:10px 0}.chapter-row:last-child{border-bottom:0}.chapter-row h4{margin:0 0 4px;font-size:15px}.chapter-row p{margin:0;font-size:13px}.chapter-search{margin:12px 0 16px}.count-label{font-size:13px;color:#64748b;margin:4px 0 10px}
+.part-section{border:1px solid #dbe3ec;border-radius:12px;margin:14px 0;overflow:hidden}.part-heading{background:#eaf4f6;padding:13px 15px;margin:0;color:#102a43;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;user-select:none}.part-heading:focus-visible{outline:2px solid #087e8b;outline-offset:-2px}.part-heading-label{min-width:0}.part-heading-arrow{font-size:17px;line-height:1;transition:transform .18s ease;flex:none}.chapter-list{padding:8px 14px}.chapter-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #edf1f5;padding:10px 0}.chapter-row:last-child{border-bottom:0}.chapter-row h4{margin:0 0 4px;font-size:15px}.chapter-row p{margin:0;font-size:13px}.chapter-search{margin:12px 0 16px}.count-label{font-size:13px;color:#64748b;margin:4px 0 10px}
 
 :root{color-scheme:light;--page:#f3f6fa;--surface:#fff;--text:#172b4d;--muted:#64748b;--item:#f4f7fb;--border:#dbe3ec;--soft:#eaf4f6;--header:#102a43}
 body{background:var(--page);color:var(--text)}
@@ -343,6 +343,7 @@ function renderChapterGroups(chapters, onChoose){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
  const count=el("p","count-label",chapters.length+" chapters");
  const list=el("div","");
+ const openParts=new Set();
  const render=()=>{
   list.replaceChildren();
   const term=search.value.trim().toLowerCase();
@@ -354,34 +355,29 @@ function renderChapterGroups(chapters, onChoose){
   groups.forEach((items,key)=>{
    const [partNo,partTitle]=key.split("|");
    const section=el("section","part-section");
-   section.append(el("h3","part-heading","Part "+partNo+" — "+partTitle+" ("+items.length+")"));
-   const rows=el("div","chapter-list");
+   const isOpen=term.length>0||openParts.has(key);
+   const heading=el("h3","part-heading");
+   const label=el("span","part-heading-label","Part "+partNo+" — "+partTitle+" ("+items.length+")");
+   const arrow=el("span","part-heading-arrow",isOpen?"▾":"▸");
+   heading.append(label,arrow);
+   heading.setAttribute("role","button");heading.setAttribute("tabindex","0");heading.setAttribute("aria-expanded",String(isOpen));
+   heading.setAttribute("aria-label",(isOpen?"Collapse ":"Expand ")+"Part "+partNo+" — "+partTitle);
+   const toggle=()=>{if(openParts.has(key))openParts.delete(key);else openParts.add(key);render()};
+   heading.onclick=toggle;
+   heading.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle()}};
+   const rows=el("div","chapter-list");rows.hidden=!isOpen;
    items.forEach(c=>{
     const row=el("div","chapter-row chapter-row-clickable");
     const chapterTitle=el("div","chapter-title","Chapter "+c.chapter_number+": "+c.title);
-    chapterTitle.style.setProperty("display","block","important");
-    chapterTitle.style.setProperty("color","#17243a","important");
-    chapterTitle.style.setProperty("font-size","16px","important");
-    chapterTitle.style.setProperty("font-weight","700","important");
-    chapterTitle.style.setProperty("line-height","1.45","important");
-    chapterTitle.style.setProperty("visibility","visible","important");
-    chapterTitle.style.setProperty("opacity","1","important");
-    row.style.setProperty("display","flex","important");
-    row.style.setProperty("min-height","62px","important");
-    row.style.setProperty("padding","14px 16px","important");
-    row.style.setProperty("background","#ffffff","important");
-    row.style.setProperty("color","#17243a","important");
+    chapterTitle.style.setProperty("display","block","important");chapterTitle.style.setProperty("color","#17243a","important");chapterTitle.style.setProperty("font-size","16px","important");chapterTitle.style.setProperty("font-weight","700","important");chapterTitle.style.setProperty("line-height","1.45","important");chapterTitle.style.setProperty("visibility","visible","important");chapterTitle.style.setProperty("opacity","1","important");
+    row.style.setProperty("display","flex","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","#ffffff","important");row.style.setProperty("color","#17243a","important");
     row.append(chapterTitle);
     if(c.description){const desc=el("div","chapter-description",c.description);desc.style.setProperty("display","block","important");desc.style.setProperty("color","#64748b","important");row.append(desc);}
-    row.setAttribute("role","button");
-    row.setAttribute("tabindex","0");
-    row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);
-    row.title="Open chapter";
-    row.onclick=()=>onChoose(c);
-    row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
+    row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);row.title="Open chapter";
+    row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
     rows.append(row);
    });
-   section.append(rows);list.append(section);
+   section.append(heading,rows);list.append(section);
   });
  };
  search.addEventListener("input",render);render();
