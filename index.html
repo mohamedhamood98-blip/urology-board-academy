@@ -551,13 +551,13 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  content.append(shell);
  const {count:emqCount,error:emqCountError}=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);
  if(!emqCountError&&emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
- const {data:questions,error}=await db.from("questions").select("id,topic,question_text,difficulty").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");
+ const {data:questions,error}=await db.from("questions").select("id,topic,question_text,difficulty,question_type").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");
  if(error){message(status,"Could not load questions: "+error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  const activityByQuestion=new Map();
  if(studentUser){
-  const {data:activity,error:activityError}=await db.from("daily_question_activity").select("question_id,selected_choice_id").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
+  const {data:activity,error:activityError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,selected_choice_ids").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
   if(activityError){message(status,"Could not load today's saved answers: "+activityError.message,true);return}
   (activity||[]).forEach(x=>activityByQuestion.set(x.question_id,x));
  }
@@ -584,46 +584,48 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   const saved=activityByQuestion.get(q.id);
   choices.forEach(c=>{
    const option=el("label","mcq-option");
-   const radio=el("input");radio.type="radio";radio.name="answer_"+q.id;radio.value=c.id;
-   if(saved?.selected_choice_id===c.id)radio.checked=true;
-   radio.disabled=!!saved?.selected_choice_id;
+   const radio=el("input");const multi=q.question_type==="multiple_select";radio.type=multi?"checkbox":"radio";radio.name="answer_"+q.id;radio.value=c.id;
+   const savedIds=saved?.selected_choice_ids||(saved?.selected_choice_id?[saved.selected_choice_id]:[]);
+   if(savedIds.includes(c.id))radio.checked=true;
+   radio.disabled=!!savedIds.length;
    option.append(radio,document.createTextNode(c.choice_label+". "+c.choice_text));
    group.append(option);
   });
   choicesBox.append(group);
-  const submit=el("button","",saved?.selected_choice_id?"Answer saved ✓":"Submit answer");
-  submit.disabled=!!saved?.selected_choice_id;
+  const submit=el("button","",(saved?.selected_choice_id||saved?.selected_choice_ids?.length)?"Answer saved ✓":"Submit answer");
+  submit.disabled=!!(saved?.selected_choice_id||saved?.selected_choice_ids?.length);
   choicesBox.append(submit);
-  if(saved?.selected_choice_id){
-   await showFeedback(q.id,saved.selected_choice_id);
+  if(saved?.selected_choice_id||saved?.selected_choice_ids?.length){
+   await showFeedback(q.id,saved.selected_choice_ids||(saved.selected_choice_id?[saved.selected_choice_id]:[]));
    message(status,"This question has already been counted toward today's target.");
   }
   submit.onclick=async()=>{
-   const selected=group.querySelector('input[name="answer_'+q.id+'"]:checked');
-   if(!selected){message(status,"Please select an answer first.",true);return}
+   const selectedInputs=[...group.querySelectorAll('input[name="answer_'+q.id+'"]:checked')];
+   if(!selectedInputs.length){message(status,"Please select an answer first.",true);return}
+    const selectedIds=selectedInputs.map(input=>input.value);
    if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
    if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title));return}
    submit.disabled=true;message(status,"Checking your answer securely...");
-   const {data:result,error:checkError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});
+   const multi=q.question_type==="multiple_select";const {data:result,error:checkError}=multi?await db.rpc("check_mcq_answer_multi",{p_question_id:q.id,p_choice_ids:selectedIds}):await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selectedIds[0]});
    if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
    const resultRow=Array.isArray(result)?result[0]:result;
    if(!resultRow){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
-   activityByQuestion.set(q.id,{question_id:q.id,selected_choice_id:selected.value});
+   activityByQuestion.set(q.id,{question_id:q.id,selected_choice_id:selectedIds[0],selected_choice_ids:selectedIds});
    group.querySelectorAll("input").forEach(input=>input.disabled=true);
    submit.textContent="Answer saved ✓";
-   await showFeedback(q.id,selected.value);
+   await showFeedback(q.id,selectedIds);
    message(status,"Your answer has been checked and counted once toward today's target.");
   };
  }
- async function showFeedback(questionId,choiceId){
-  const {data:result,error}=await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:choiceId});
+ async function showFeedback(questionId,choiceIds){
+  const multi=questions[index].question_type==="multiple_select";const {data:result,error}=multi?await db.rpc("check_mcq_answer_multi",{p_question_id:questionId,p_choice_ids:choiceIds}):await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:Array.isArray(choiceIds)?choiceIds[0]:choiceIds});
   const row=Array.isArray(result)?result[0]:result;
   if(error||!row){message(status,"Answer saved, but feedback could not be restored.",true);return}
   const resultBox=el("div","mcq-feedback "+(row.is_correct?"correct":"incorrect"),row.is_correct?"Correct ✓":"Incorrect ✗");
   resultBox.style.background=row.is_correct?"#e8f7ee":"#fff1f0";
   feedbackBox.append(resultBox);
   explanationBox.append(
-   el("p","","Correct answer: "+row.correct_choice_label+". "+row.correct_choice_text),
+   el("p","","Correct answer: "+(row.correct_choice_labels||row.correct_choice_label)+". "+(row.correct_choice_texts||row.correct_choice_text)),
    el("p","",row.explanation||"No explanation has been added yet.")
   );
  }
