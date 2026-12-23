@@ -354,7 +354,7 @@ async function loadTopicProgress(chapters){
  let answered=new Set();
  if(user){
   for(let start=0;;start+=1000){
-   const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).range(start,start+999);
+   const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).order("answered_at",{ascending:true}).range(start,start+999);
    if(error)return {error,progress,tracking:false};
    const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break;
   }
@@ -371,7 +371,7 @@ async function loadTopicProgress(chapters){
  byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
  return {progress,tracking:!!user};
 }
-function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false){
+function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
  const count=el("p","count-label",chapters.length+" chapters");
  const list=el("div","");
@@ -426,7 +426,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
     }else details.append(el("p","muted","No published MCQs in this chapter yet."));
     if(!tracking){
      const login=el("button","secondary topic-progress-login","Sign in to track completion");
-     login.onclick=e=>{e.stopPropagation();showStudentLogin(()=>{if(activeBookId)loadChapters(activeBookId,document.querySelector("main #content h2")?.textContent?.replace(/ — Chapters$/,"")||"");else showQuestionBank()})};
+     login.onclick=e=>{e.stopPropagation();showStudentLogin(onLogin)};
      details.append(login);
     }
     row.append(details);
@@ -452,7 +452,7 @@ async function loadChapters(bookId,title){
  const stats=await loadTopicProgress(data);
  status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking);
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));
  content.append(ui.search,ui.count,ui.list);
  const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back);
 }
@@ -539,7 +539,7 @@ async function showQuestionBank(){
  const stats=await loadTopicProgress(data);
  status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking);
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>showQuestionBank());
  content.append(ui.search,ui.count,ui.list);
 }
 async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
