@@ -118,6 +118,13 @@ header{position:relative;padding:22px 64px}
 .chapter-row-clickable:hover{background:var(--soft);border-color:#087e8b}
 .chapter-row-clickable:focus-visible{outline:3px solid #087e8b;outline-offset:2px}
 
+
+/* Ensure chapter titles remain visible in every theme */
+.chapter-row-clickable{display:flex;align-items:center;justify-content:flex-start;min-height:58px;width:100%;padding:14px 16px;color:var(--text);background:var(--surface);box-sizing:border-box}
+.chapter-row-clickable>div{display:block;flex:1;min-width:0;visibility:visible;opacity:1}
+.chapter-row-clickable h4{display:block!important;margin:0;color:var(--text)!important;font-size:16px;font-weight:700;line-height:1.45;visibility:visible;opacity:1}
+.chapter-row-clickable p{display:block;color:var(--muted)!important}
+
 </style>
 </head>
 <body>
