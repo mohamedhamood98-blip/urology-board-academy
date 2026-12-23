@@ -131,6 +131,7 @@ header{position:relative;padding:22px 64px}
 .chapter-list .chapter-row-clickable .chapter-title{display:block!important;visibility:visible!important;opacity:1!important;color:#17243a!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important;margin:0!important}
 .chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
 
+.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-summary{cursor:pointer;font-size:13px;font-weight:700;color:#087e8b;list-style-position:inside}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:7px;margin-top:5px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -339,7 +340,38 @@ async function loadPartExam(chapters,partTitle){
 }
 
 async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const {data,error}=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
-function renderChapterGroups(chapters, onChoose){
+async function loadTopicProgress(chapters){
+ const chapterIds=chapters.map(c=>c.id);
+ const progress=new Map();
+ let questions=[];
+ for(let start=0;;start+=1000){
+  const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);
+  if(error)return {error,progress,tracking:false};
+  const page=data||[];questions.push(...page);if(page.length<1000)break;
+ }
+ let user=studentUser;
+ if(!user){const {data}=await db.auth.getUser();user=data?.user||null;studentUser=user}
+ let answered=new Set();
+ if(user){
+  for(let start=0;;start+=1000){
+   const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).range(start,start+999);
+   if(error)return {error,progress,tracking:false};
+   const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break;
+  }
+ }
+ const byChapter=new Map();
+ questions.forEach(q=>{
+  if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());
+  const topic=(q.topic||"General").trim()||"General";
+  const topics=byChapter.get(q.chapter_id);
+  if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});
+  const stat=topics.get(topic);stat.total++;
+  if(user&&answered.has(q.id))stat.done++;
+ });
+ byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
+ return {progress,tracking:!!user};
+}
+function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
  const count=el("p","count-label",chapters.length+" chapters");
  const list=el("div","");
@@ -369,12 +401,38 @@ function renderChapterGroups(chapters, onChoose){
    items.forEach(c=>{
     const row=el("div","chapter-row chapter-row-clickable");
     const chapterTitle=el("div","chapter-title","Chapter "+c.chapter_number+": "+c.title);
-    chapterTitle.style.setProperty("display","block","important");chapterTitle.style.setProperty("color","#17243a","important");chapterTitle.style.setProperty("font-size","16px","important");chapterTitle.style.setProperty("font-weight","700","important");chapterTitle.style.setProperty("line-height","1.45","important");chapterTitle.style.setProperty("visibility","visible","important");chapterTitle.style.setProperty("opacity","1","important");
-    row.style.setProperty("display","flex","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","#ffffff","important");row.style.setProperty("color","#17243a","important");
+    chapterTitle.style.setProperty("display","block","important");chapterTitle.style.setProperty("color","var(--text)","important");chapterTitle.style.setProperty("font-size","16px","important");chapterTitle.style.setProperty("font-weight","700","important");chapterTitle.style.setProperty("line-height","1.45","important");chapterTitle.style.setProperty("visibility","visible","important");chapterTitle.style.setProperty("opacity","1","important");
+    row.style.setProperty("display","flex","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","var(--surface)","important");row.style.setProperty("color","var(--text)","important");
     row.append(chapterTitle);
-    if(c.description){const desc=el("div","chapter-description",c.description);desc.style.setProperty("display","block","important");desc.style.setProperty("color","#64748b","important");row.append(desc);}
+    const topics=topicProgress.get(c.id)||[];
+    const details=el("details","topic-progress-details");
+    const summary=el("summary","topic-progress-summary","Topic MCQ Progress · "+topics.length+" topics");
+    details.append(summary);
+    details.addEventListener("click",e=>e.stopPropagation());
+    details.addEventListener("keydown",e=>e.stopPropagation());
+    if(topics.length){
+     topics.forEach(t=>{
+      const line=el("div","topic-progress-row");
+      const top=el("div","topic-progress-top");
+      const name=el("span","topic-progress-name",t.topic);
+      const value=el("strong","topic-progress-value",tracking?(t.done+"/"+t.total+" · "+Math.round(t.done/t.total*100)+"%"):(t.total+" MCQs"));
+      top.append(name,value);
+      const bar=el("div","topic-progress-bar");
+      const fill=el("span");
+      const pct=tracking&&t.total?Math.round(t.done/t.total*100):0;
+      fill.style.width=pct+"%";bar.append(fill);
+      line.append(top,bar);details.append(line);
+     });
+    }else details.append(el("p","muted","No published MCQs in this chapter yet."));
+    if(!tracking){
+     const login=el("button","secondary topic-progress-login","Sign in to track completion");
+     login.onclick=e=>{e.stopPropagation();showStudentLogin(()=>{if(activeBookId)loadChapters(activeBookId,document.querySelector("main #content h2")?.textContent?.replace(/ — Chapters$/,"")||"");else showQuestionBank()})};
+     details.append(login);
+    }
+    row.append(details);
+    if(c.description){const desc=el("div","chapter-description",c.description);desc.style.setProperty("display","block","important");desc.style.setProperty("color","var(--muted)","important");row.append(desc);}
     row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);row.title="Open chapter";
-    row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
+    row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.target.closest("details"))return;if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
     rows.append(row);
    });
    section.append(heading,rows);list.append(section);
@@ -385,11 +443,16 @@ function renderChapterGroups(chapters, onChoose){
 }
 async function loadChapters(bookId,title){
  activeBookId=bookId;
- content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Browse all chapters grouped by Campbell part, or search by number and title."));
+ content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Browse chapters and expand Topic MCQ Progress to see your completion for every topic."));
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
  if(!data?.length){content.append(el("p","muted","No published chapters available yet."));return}
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title));
+ const status=el("p","muted","Calculating topic progress...");
+ content.append(status);
+ const stats=await loadTopicProgress(data);
+ status.remove();
+ if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking);
  content.append(ui.search,ui.count,ui.list);
  const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back);
 }
@@ -471,7 +534,12 @@ async function showQuestionBank(){
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
  if(!data?.length){content.append(el("p","muted","No published chapters available."));return}
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title));
+ const status=el("p","muted","Calculating topic progress...");
+ content.append(status);
+ const stats=await loadTopicProgress(data);
+ status.remove();
+ if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking);
  content.append(ui.search,ui.count,ui.list);
 }
 async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
