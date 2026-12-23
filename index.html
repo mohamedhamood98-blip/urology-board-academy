@@ -131,7 +131,7 @@ header{position:relative;padding:22px 64px}
 .chapter-list .chapter-row-clickable .chapter-title{display:block!important;visibility:visible!important;opacity:1!important;color:#17243a!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important;margin:0!important}
 .chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
 
-.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-summary{cursor:pointer;font-size:13px;font-weight:700;color:#087e8b;list-style-position:inside}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:7px;margin-top:5px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
+.chapter-mcq-progress{width:100%;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-summary{cursor:pointer;font-size:13px;font-weight:700;color:#087e8b;list-style-position:inside}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:7px;margin-top:5px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
 </style>
 </head>
 <body>
@@ -405,6 +405,13 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
     row.style.setProperty("display","flex","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","var(--surface)","important");row.style.setProperty("color","var(--text)","important");
     row.append(chapterTitle);
     const topics=topicProgress.get(c.id)||[];
+    const chapterTotal=topics.reduce((n,t)=>n+t.total,0);
+    const chapterDone=topics.reduce((n,t)=>n+t.done,0);
+    if(chapterTotal){
+     const chapterPct=tracking?Math.round(chapterDone/chapterTotal*100):null;
+     const chapterStat=el("div","chapter-mcq-progress",tracking?(chapterDone+"/"+chapterTotal+" MCQs completed · "+chapterPct+"%"):(chapterTotal+" MCQs"));
+     row.append(chapterStat);
+    }
     const details=el("details","topic-progress-details");
     const summary=el("summary","topic-progress-summary","Topic MCQ Progress · "+topics.length+" topics");
     details.append(summary);
