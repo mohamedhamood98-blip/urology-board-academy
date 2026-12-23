@@ -132,7 +132,7 @@ header{position:relative;padding:22px 64px}
 .chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
 
 .chapter-mcq-progress{width:100%;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-heading{font-size:13px;font-weight:800;color:#087e8b;margin-bottom:9px}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:9px;margin-top:6px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
-.chapter-only-progress{width:82px;flex:0 0 82px;text-align:right}.chapter-only-percent{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:6px}.chapter-only-bar{height:7px;width:100%;background:var(--border);border-radius:20px;overflow:hidden}.chapter-only-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}
+.chapter-only-progress{width:116px;flex:0 0 116px;text-align:right}.chapter-only-percent{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:2px}.chapter-only-count{display:block;font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap;margin-bottom:5px;font-variant-numeric:tabular-nums}.chapter-only-bar{height:6px;width:100%;background:var(--border);border-radius:20px;overflow:hidden}.chapter-only-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}
 </style>
 </head>
 <body>
@@ -390,7 +390,9 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
    const section=el("section","part-section");
    const isOpen=term.length>0||openParts.has(key);
    const heading=el("h3","part-heading");
-   const label=el("span","part-heading-label","Part "+partNo+" — "+partTitle+" ("+items.length+")");
+   const partChapters=chapters.filter(c=>(c.part_number||"Other")===partNo&&(c.part_title||"Uncategorized")===partTitle);
+   const partTotals=partChapters.reduce((acc,c)=>{const topics=topicProgress.get(c.id)||[];acc.total+=topics.reduce((n,t)=>n+t.total,0);acc.done+=topics.reduce((n,t)=>n+t.done,0);return acc},{total:0,done:0});
+   const label=el("span","part-heading-label","Part "+partNo+" — "+partTitle+" ("+items.length+") · "+(tracking?partTotals.done:"—")+"/"+partTotals.total+" MCQs completed");
    const arrow=el("span","part-heading-arrow",isOpen?"▾":"▸");
    heading.append(label,arrow);
    heading.setAttribute("role","button");heading.setAttribute("tabindex","0");heading.setAttribute("aria-expanded",String(isOpen));
@@ -410,8 +412,9 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
     const pct=tracking&&total?Math.round(done/total*100):null;
     const progress=el("div","chapter-only-progress");
     const value=el("strong","chapter-only-percent",pct===null?"—":pct+"%");
+    const completed=el("span","chapter-only-count",(tracking?done:"—")+"/"+total+" MCQs");
     const bar=el("div","chapter-only-bar");const fill=el("span");fill.style.width=(pct===null?0:pct)+"%";bar.append(fill);
-    progress.append(value,bar);
+    progress.append(value,completed,bar);
     row.append(chapterTitle,progress);
     row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);row.title="Open chapter";
     row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
