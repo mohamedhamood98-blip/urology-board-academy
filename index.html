@@ -549,6 +549,8 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  top.append(count,difficulty);
  shell.append(heading,top,progress,questionText,choicesBox,feedbackBox,explanationBox,status,nav,back);
  content.append(shell);
+ const {count:emqCount,error:emqCountError}=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);
+ if(!emqCountError&&emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
  const {data:questions,error}=await db.from("questions").select("id,topic,question_text,difficulty").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");
  if(error){message(status,"Could not load questions: "+error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
@@ -629,6 +631,59 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{message(status,"You have reached the end of this chapter.");next.disabled=true}};
  back.onclick=()=>{hideCurrentBookmark();showQuestionBank()};
  await renderQuestion();
+}
+
+
+async function loadChapterEMQs(chapterId,title){
+ setWelcomeVisible(false);enterStudyArea();hideCurrentBookmark();activeChapterId=chapterId;
+ content.replaceChildren();addViewBack(content,()=>loadChapterQuestions(chapterId,title),"Back to MCQs");
+ const shell=el("div","mcq-shell");content.append(shell);
+ shell.append(el("h2","",title+" — EMQs"),el("p","muted","Extended Matching Questions · Select the best option for each numbered item."));
+ const {data:sets,error}=await db.from("emq_sets").select("id,source_question_number,title,instructions,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number");
+ if(error){shell.append(el("p","status",error.message));return}
+ if(!sets?.length){shell.append(el("p","muted","No EMQ sets are published in this chapter yet."));return}
+ const setPicker=el("select");sets.forEach(s=>{const o=el("option","","Q"+s.source_question_number+" · "+s.title);o.value=s.id;setPicker.append(o)});
+ const setInfo=el("p","muted","");const list=el("div","");const status=el("p","status","");const actions=el("div","row");
+ const submit=el("button","","Check answers");const reset=el("button","secondary","Reset answers");actions.append(submit,reset);
+ shell.append(setPicker,setInfo,list,actions,status);
+ let currentChoices=[],currentItems=[],answerInputs=new Map();
+ async function renderSet(){
+  status.textContent="Loading EMQ set...";list.replaceChildren();submit.disabled=false;
+  const set=sets.find(x=>x.id===setPicker.value);
+  const [cr,ir]=await Promise.all([
+   db.from("emq_choices").select("choice_label,choice_text,sort_order").eq("set_id",set.id).order("sort_order"),
+   db.from("emq_items").select("id,item_number,item_text,sort_order").eq("set_id",set.id).order("sort_order")
+  ]);
+  if(cr.error||ir.error){status.textContent="Could not load this EMQ set: "+(cr.error||ir.error).message;return}
+  currentChoices=cr.data||[];currentItems=ir.data||[];answerInputs=new Map();
+  setInfo.textContent=set.instructions+" · "+currentItems.length+" items · "+set.reference_text;
+  currentItems.forEach(item=>{
+   const card=el("div","item");card.append(el("strong","",""+item.item_number+". "+item.item_text));
+   const select=el("select");const empty=el("option","","Select the best option");empty.value="";select.append(empty);
+   currentChoices.forEach(c=>{const o=el("option","",c.choice_label+". "+c.choice_text);o.value=c.choice_label;select.append(o)});
+   answerInputs.set(item.item_number,select);card.append(select);list.append(card);
+  });
+  status.textContent="";
+ }
+ setPicker.onchange=renderSet;
+ reset.onclick=()=>renderSet();
+ submit.onclick=async()=>{
+  const answers=currentItems.map(i=>({item_number:i.item_number,choice_label:answerInputs.get(i.item_number)?.value||""}));
+  if(answers.some(a=>!a.choice_label)){status.textContent="Please answer every item before checking.";return}
+  submit.disabled=true;status.textContent="Checking answers...";
+  const {data,error}=await db.rpc("check_emq_set",{p_set_id:setPicker.value,p_answers:answers});
+  if(error){submit.disabled=false;status.textContent="Could not check answers: "+error.message;return}
+  const results=data||[];const correct=results.filter(x=>x.is_correct).length;
+  results.forEach(r=>{
+   const card=[...list.children].find(x=>x.querySelector("strong")?.textContent.startsWith(r.item_number+". "));
+   if(!card)return;
+   const feedback=el("p","emq-result",(r.is_correct?"Correct ✓":"Incorrect ✗")+" · Correct answer: "+r.correct_choice_label+". "+r.correct_choice_text);
+   feedback.style.fontWeight="700";feedback.style.color=r.is_correct?"#16834a":"#b42318";card.append(feedback);
+   answerInputs.get(r.item_number).disabled=true;
+  });
+  status.textContent="Result: "+correct+" / "+results.length+" correct.";
+ };
+ await renderSet();
 }
 
 function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
