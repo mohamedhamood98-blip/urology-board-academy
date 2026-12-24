@@ -482,7 +482,39 @@ function enterStudyArea(){autoStudyMode=true;startStudyTracking()}
 function leaveStudyArea(){autoStudyMode=false;stopStudyTracking()}
 window.addEventListener("pagehide",()=>{if(activeStudySession){const session=activeStudySession;const now=new Date();const dayEnd=new Date(session.study_date+"T00:00:00+03:00");dayEnd.setDate(dayEnd.getDate()+1);const end=now>dayEnd?dayEnd:now;const seconds=Math.max(0,Math.floor((end-new Date(session.started_at))/1000));db.from("study_sessions").update({ended_at:end.toISOString(),duration_seconds:seconds}).eq("id",session.id)}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&autoStudyMode)startStudyTracking();});
-function showStudentLogin(afterLogin){content.replaceChildren(el("h2","","Student Sign In"));const email=el("input");email.type="email";email.placeholder="Email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const btn=el("button","","Sign in");btn.onclick=async()=>{message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value,password:pass.value});if(error){message(status,error.message,true);return}studentUser=data.user;if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard()};content.append(email,pass,btn,status,el("p","muted","Use your registered student account. Student registration can be enabled separately."))}
+function showStudentLogin(afterLogin){
+ content.replaceChildren(el("h2","","Student Account"));
+ const email=el("input");email.type="email";email.placeholder="Email";email.autocomplete="email";
+ const pass=el("input");pass.type="password";pass.placeholder="Password (at least 8 characters)";pass.autocomplete="new-password";
+ const status=el("p","status","");
+ const signIn=el("button","","Sign in");
+ const signUp=el("button","secondary","Create student account");
+ signIn.onclick=async()=>{
+  if(!email.value.trim()||!pass.value){message(status,"Enter your email and password.",true);return}
+  message(status,"Signing in...");
+  const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
+  if(error){message(status,error.message,true);return}
+  studentUser=data.user;
+  if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard()
+ };
+ signUp.onclick=async()=>{
+  const address=email.value.trim();
+  if(!address||!pass.value){message(status,"Enter your email and password to create an account.",true);return}
+  if(pass.value.length<8){message(status,"Use a password with at least 8 characters.",true);return}
+  signUp.disabled=true;message(status,"Creating student account...");
+  const {data,error}=await db.auth.signUp({email:address,password:pass.value});
+  signUp.disabled=false;
+  if(error){message(status,error.message,true);return}
+  if(data.session&&data.user){
+   studentUser=data.user;
+   message(status,"Student account created successfully.");
+   if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard();
+  }else{
+   message(status,"Account created. Check your email to confirm the address, then return here and sign in.");
+  }
+ };
+ content.append(email,pass,signIn,signUp,status,el("p","muted","New students can create their own account. Student accounts receive the standard user role; administrator access is not granted by registration."));
+}
 async function showStudyDashboard(){
  setWelcomeVisible(false);
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
@@ -729,7 +761,7 @@ async function saveQuestion(v){if(!v.chapter||!v.question.trim()||!v.choiceInput
 const rows=v.choiceInputs.filter(x=>x.value.trim()).map((x)=>({question_id:q.id,choice_label:String.fromCharCode(65+v.choiceInputs.indexOf(x)),choice_text:x.value.trim(),sort_order:v.choiceInputs.indexOf(x)+1}));const {data:choices,error:cerr}=await db.from("answer_choices").insert(rows).select("id,choice_label");if(cerr){message(v.status,"Question saved, but choices failed: "+cerr.message,true);return}
 const correctChoice=choices.find(c=>c.choice_label===v.correct);if(!correctChoice){message(v.status,"Question and choices saved, but correct option could not be linked.",true);return}
 const {error:kerr}=await db.from("question_keys").insert({question_id:q.id,correct_choice_id:correctChoice.id,explanation:v.explanation||null});if(kerr){message(v.status,"Question and choices saved, but answer key failed: "+kerr.message,true);return}message(v.status,"Question, choices, and answer key saved successfully.");}
-showHomeDashboard();
+showLibrary();
 </script>
 <script>
 if ("serviceWorker" in navigator && location.protocol === "https:") {
