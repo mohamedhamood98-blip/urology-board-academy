@@ -25,7 +25,7 @@ label{font-weight:bold;font-size:14px}.muted{color:#64748b}.status{margin:10px 0
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:15px 0}.stat{background:#eaf4f6;padding:16px;border-radius:10px}.stat strong{display:block;font-size:25px;color:#087e8b;margin-top:6px}.progress{height:12px;background:#e2e8f0;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:#087e8b;width:0}footer{text-align:center;padding:22px;color:#64748b}
 .part-section{border:1px solid #dbe3ec;border-radius:12px;margin:14px 0;overflow:hidden}.part-heading{background:#eaf4f6;padding:13px 15px;margin:0;color:#102a43;display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;user-select:none}.part-heading:focus-visible{outline:2px solid #087e8b;outline-offset:-2px}.part-heading-label{min-width:0}.part-heading-arrow{font-size:17px;line-height:1;transition:transform .18s ease;flex:none}.chapter-list{padding:8px 14px}.chapter-row{display:flex;justify-content:space-between;gap:12px;align-items:center;border-bottom:1px solid #edf1f5;padding:10px 0}.chapter-row:last-child{border-bottom:0}.chapter-row h4{margin:0 0 4px;font-size:15px}.chapter-row p{margin:0;font-size:13px}.chapter-search{margin:12px 0 16px}.count-label{font-size:13px;color:#64748b;margin:4px 0 10px}
 
-:root{color-scheme:light;--page:#f3f6fa;--surface:#fff;--text:#172b4d;--muted:#64748b;--item:#f4f7fb;--border:#dbe3ec;--soft:#eaf4f6;--header:#102a43}
+:root{color-scheme:light;--page:#fff;--surface:#fff;--text:#172b4d;--muted:#64748b;--item:#f4f7fb;--border:#dbe3ec;--soft:#eaf4f6;--header:#102a43}
 body{background:var(--page);color:var(--text)}
 header{background:var(--header)}
 .panel,.card{background:var(--surface);color:var(--text)}
@@ -68,7 +68,7 @@ body.dark .mcq-font-tools{background:#1b2940;border-color:#33445d}
 body.dark .mcq-shell .mcq-option{background:#1d2b40;border-color:#34465e;color:#e5edf7}
 body.dark .mcq-choice-letter{background:#263750;border-color:#40536d;color:#b9c9dc}
 body.dark .mcq-shell .mcq-option:has(input:checked){background:#30425b;border-color:#4387f5}
-body.dark{color-scheme:dark;--page:#101720;--surface:#18232e;--text:#cbd3d9;--muted:#929faa;--item:#202d39;--border:#354452;--soft:#293946;--header:#111c27}
+body.dark{color-scheme:dark;--page:#000;--surface:#101010;--text:#e5e7eb;--muted:#a3a3a3;--item:#1b1b1b;--border:#333;--soft:#202020;--header:#080808}
 body.dark h2,body.dark h3,body.dark h4{color:#9db8bd}
 body.dark .mcq-shell .mcq-question{color:#cbd3d9}
 body.dark .mcq-shell .mcq-option{color:#c4cdd3}
@@ -158,9 +158,9 @@ header{position:relative;padding:22px 64px}
 
 
 /* Chapter list: render text directly inside clickable chapter cards */
-.chapter-list .chapter-row-clickable{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:62px!important;padding:14px 16px!important;gap:5px!important;color:#17243a!important;background:#fff!important}
-.chapter-list .chapter-row-clickable .chapter-title{display:block!important;visibility:visible!important;opacity:1!important;color:#17243a!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important;margin:0!important}
-.chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:#64748b!important;margin:0!important}
+.chapter-list .chapter-row-clickable{display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;min-height:62px!important;padding:14px 16px!important;gap:5px!important;color:var(--text)!important;background:var(--surface)!important;border:1px solid var(--border)!important}
+.chapter-list .chapter-row-clickable .chapter-title{display:block!important;visibility:visible!important;opacity:1!important;color:var(--text)!important;font-size:16px!important;font-weight:700!important;line-height:1.45!important;margin:0!important}
+.chapter-list .chapter-row-clickable p{display:block!important;visibility:visible!important;opacity:1!important;color:var(--muted)!important;margin:0!important}
 
 .chapter-mcq-progress{width:100%;font-size:12px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}.topic-progress-details{width:100%;margin-top:10px;padding:9px 11px;border:1px solid var(--border);border-radius:9px;background:var(--item);color:var(--text)}.topic-progress-heading{font-size:13px;font-weight:800;color:#087e8b;margin-bottom:9px}.topic-progress-row{margin-top:10px}.topic-progress-top{display:flex;justify-content:space-between;gap:10px;align-items:center;font-size:12px}.topic-progress-name{min-width:0;overflow-wrap:anywhere}.topic-progress-value{white-space:nowrap;color:var(--text);font-variant-numeric:tabular-nums}.topic-progress-bar{height:9px;margin-top:6px;background:var(--border);border-radius:20px;overflow:hidden}.topic-progress-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}.topic-progress-login{font-size:12px;padding:7px 10px;margin-top:10px}
 .chapter-only-progress{width:116px;flex:0 0 116px;text-align:right}.chapter-only-percent{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:2px}.chapter-only-count{display:block;font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap;margin-bottom:5px;font-variant-numeric:tabular-nums}.chapter-only-bar{height:6px;width:100%;background:var(--border);border-radius:20px;overflow:hidden}.chapter-only-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}
