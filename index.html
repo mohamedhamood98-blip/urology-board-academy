@@ -141,7 +141,7 @@ header{position:relative;padding:22px 64px}
 <aside id="appMenu" aria-label="Main navigation" aria-hidden="true">
  <div class="menu-heading"><h2>Navigation</h2><button class="secondary menu-close" type="button" onclick="closeAppMenu()" aria-label="Close menu">✕</button></div>
  <button type="button" onclick="menuAction(testConnection)">Test Database Connection</button>
-  <button class="secondary" type="button" onclick="menuAction(downloadOfflineLibrary)">Download all books for Offline</button>\n  <p id="offlineStatus" class="muted" style="padding:0 10px;font-size:12px">Checking offline library...</p>
+  <button class="secondary" type="button" onclick="menuAction(downloadOfflineLibrary)">Download all books for Offline</button>\n  <p id="offlineStatus" class="muted" role="status" aria-live="polite" style="padding:10px;background:var(--surface);border-radius:8px;font-size:13px;white-space:normal">Checking offline library...</p>
  <button class="secondary" type="button" onclick="menuAction(showLibrary)">Medical Library</button>
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
@@ -173,7 +173,7 @@ function offlineCheckAnswer(questionId,answer){const pkg=offlinePackage;const ke
 async function downloadOfflineLibrary(){
  const status=document.getElementById("offlineStatus");if(status)status.textContent="Preparing secure download...";
  try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError||!session)throw new Error("Please sign in before downloading the offline library.");const {data,error}=await db.functions.invoke("offline-library",{body:{}});if(error)throw error;if(!data?.books||!data?.questions)throw new Error(data?.error||"The offline package is incomplete.");await saveOfflinePackage(data);const summary=data.books.length+" books · "+data.chapters.length+" chapters · "+data.questions.length.toLocaleString()+" questions · "+data.choices.length.toLocaleString()+" choices · "+data.emqSets.length+" EMQ sets";if(status)status.textContent="Offline library ready: "+summary;alert("Offline library saved on this device. "+summary+"\nAnswer keys are stored locally for offline marking.");}
- catch(e){if(status)status.textContent="Download failed: "+(e.message||String(e));}
+ catch(e){const msg="Download failed: "+(e.message||String(e));if(status)status.textContent=msg;alert(msg);console.error("Offline library download failed:",e);}
 }
 async function showOfflineStatus(){const pkg=await getOfflinePackage();const s=document.getElementById("offlineStatus");if(s)s.textContent=pkg?"Offline library available · "+pkg.books.length+" books · "+pkg.questions.length.toLocaleString()+" questions": "Offline library not downloaded yet";}
 
@@ -182,7 +182,7 @@ function setWelcomeVisible(visible){const panel=document.getElementById("welcome
 function toggleAppMenu(){const menu=document.getElementById("appMenu");if(menu?.classList.contains("open"))closeAppMenu();else openAppMenu()}
 function openAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");if(!menu||!backdrop)return;menu.classList.add("open");backdrop.classList.add("open");menu.setAttribute("aria-hidden","false");backdrop.setAttribute("aria-hidden","false");toggle?.setAttribute("aria-expanded","true")}
 function closeAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");menu?.classList.remove("open");backdrop?.classList.remove("open");menu?.setAttribute("aria-hidden","true");backdrop?.setAttribute("aria-hidden","true");toggle?.setAttribute("aria-expanded","false")}
-function menuAction(action){closeAppMenu();if(typeof action==="function")action()}
+function menuAction(action){if(action===downloadOfflineLibrary){openAppMenu();downloadOfflineLibrary();return}closeAppMenu();if(typeof action==="function")action()}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAppMenu()});
 
 
