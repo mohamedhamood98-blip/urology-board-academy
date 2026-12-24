@@ -68,7 +68,18 @@ body.dark .mcq-font-tools{background:#1b2940;border-color:#33445d}
 body.dark .mcq-shell .mcq-option{background:#1d2b40;border-color:#34465e;color:#e5edf7}
 body.dark .mcq-choice-letter{background:#263750;border-color:#40536d;color:#b9c9dc}
 body.dark .mcq-shell .mcq-option:has(input:checked){background:#30425b;border-color:#4387f5}
-body.dark{color-scheme:dark;--page:#0b1220;--surface:#111c2e;--text:#e5edf7;--muted:#9aabc0;--item:#1b2940;--border:#33445d;--soft:#20344b;--header:#080f1b}
+body.dark{color-scheme:dark;--page:#101720;--surface:#18232e;--text:#cbd3d9;--muted:#929faa;--item:#202d39;--border:#354452;--soft:#293946;--header:#111c27}
+body.dark h2,body.dark h3,body.dark h4{color:#9db8bd}
+body.dark .mcq-shell .mcq-question{color:#cbd3d9}
+body.dark .mcq-shell .mcq-option{color:#c4cdd3}
+body.dark .mcq-choice-text{color:#c4cdd3}
+body.dark .mcq-shell .mcq-navigation{background:#18232e;border-color:#354452}
+body.dark .mcq-font-tools{background:#202d39;border-color:#354452}
+body.dark input,body.dark select,body.dark textarea{background:#202d39;color:#cbd3d9;border-color:#354452}
+body.dark .item,body.dark .option{background:#202d39;color:#c4cdd3;border-color:#354452}
+body.dark .chapter-list .chapter-row-clickable{background:#18232e!important;color:#cbd3d9!important}
+body.dark .chapter-list .chapter-row-clickable .chapter-title{color:#cbd3d9!important}
+body.dark .chapter-list .chapter-row-clickable p{color:#929faa!important}
 body.dark .stat{background:#1b3546}
 body.dark .progress{background:#33445d}
 body.dark .progress span{background:#2bb7a8}
@@ -218,7 +229,7 @@ function toggleTheme(){
  const next=document.body.classList.contains("dark")?"light":"dark";
  localStorage.setItem("uba_theme",next);applyTheme(next);
 }
-applyTheme(localStorage.getItem("uba_theme")||"light");
+applyTheme(localStorage.getItem("uba_theme")||"dark");
 
 let currentBookmark=null;
 function getBookmarks(){try{return JSON.parse(localStorage.getItem("uba_bookmarks")||"[]")}catch(e){return []}}
@@ -279,7 +290,7 @@ function showSettings(){
  const value=el("span","mcq-font-value","");
  let current=20;try{current=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
  slider.value=String(Math.min(30,Math.max(15,current)));value.textContent=slider.value+" px";
- slider.oninput=()=>{const size=Math.min(30,Math.max(15,Number(slider.value)||20));value.textContent=size+" px";try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(e){}};
+ slider.oninput=()=>{const size=Math.min(30,Math.max(15,Number(slider.value)||20));value.textContent=size+" px";try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(e){}document.querySelectorAll(".mcq-shell").forEach(shell=>{shell.style.setProperty("--mcq-question-size",(size+2)+"px");shell.style.setProperty("--mcq-option-size",size+"px")})};
  row.append(label,slider,value);panel.append(row);
  const note=el("p","muted","The setting is saved automatically whenever you move the slider.");
  panel.append(note);content.append(panel);
