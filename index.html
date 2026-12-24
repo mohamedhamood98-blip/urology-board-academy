@@ -397,7 +397,7 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>loadChapters(b.id,b.title);box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
  const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
@@ -600,33 +600,10 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  content.replaceChildren();addViewBack(content,()=>{hideCurrentBookmark();showQuestionBank()},"Question Bank");
  const shell=el("div","mcq-shell");
  const heading=el("h2","",title+" — MCQs");
- const fontTools=el("div","mcq-font-tools");
- const fontLabel=el("label","","Question and answer text size");
- const fontRange=el("input");fontRange.type="range";fontRange.min="15";fontRange.max="30";fontRange.step="1";fontRange.setAttribute("aria-label","MCQ text size");
  let savedFontSize=20;try{savedFontSize=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
- fontRange.value=String(Math.min(30,Math.max(15,savedFontSize)));
- const fontValue=el("span","mcq-font-value",fontRange.value+" px");
- function applyMcqFontSize(value){const size=Math.min(30,Math.max(15,Number(value)||20));shell.style.setProperty("--mcq-question-size",(size+2)+"px");shell.style.setProperty("--mcq-option-size",size+"px");fontValue.textContent=size+" px";fontRange.value=String(size);try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(e){}}
- fontRange.oninput=()=>applyMcqFontSize(fontRange.value);
- fontTools.append(fontLabel,fontRange,fontValue);
+ const mcqSize=Math.min(30,Math.max(15,savedFontSize));
+ shell.style.setProperty("--mcq-question-size",(mcqSize+2)+"px");shell.style.setProperty("--mcq-option-size",mcqSize+"px");
  const top=el("div","mcq-topline");
- const count=el("p","muted","Loading questions...");
- const difficulty=el("p","muted","");
- const progress=el("div","mcq-progress");const progressFill=el("span");progress.append(progressFill);
- const questionText=el("h3","mcq-question","");
- const choicesBox=el("div","");
- const feedbackBox=el("div","");
- const explanationBox=el("div","");
- const status=el("p","status","");
- const nav=el("div","mcq-navigation");
- const previous=el("button","secondary","← Previous");
- const next=el("button","","Next →");
- const back=el("button","secondary","Back to chapters");
- nav.append(previous,next);
- top.append(count,difficulty);
- shell.append(heading,fontTools,top,progress,questionText,choicesBox,feedbackBox,explanationBox,status,nav,back);
- applyMcqFontSize(fontRange.value);
- content.append(shell);
  const pkg=await getOfflinePackage();
  let emqCount=0;if(pkg){emqCount=(pkg.emq_sets||[]).filter(x=>x.chapter_id===chapterId).length}else if(navigator.onLine){const emqRes=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);emqCount=emqRes.error?0:emqRes.count||0}
  if(emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
