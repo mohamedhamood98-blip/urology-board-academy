@@ -624,6 +624,22 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const mcqSize=Math.min(30,Math.max(15,savedFontSize));
  shell.style.setProperty("--mcq-question-size",(mcqSize+2)+"px");shell.style.setProperty("--mcq-option-size",mcqSize+"px");
  const top=el("div","mcq-topline");
+ const count=el("p","count-label","Loading questions...");
+ const difficulty=el("p","muted","");
+ const progress=el("div","mcq-progress");
+ const progressFill=el("span","");
+ progress.append(progressFill);
+ const questionText=el("div","mcq-question","");
+ const choicesBox=el("div","mcq-choices");
+ const feedbackBox=el("div","");
+ const explanationBox=el("div","");
+ const status=el("p","status","");
+ const nav=el("div","mcq-navigation");
+ const previous=el("button","secondary","← Previous");
+ const next=el("button","primary","Next →");
+ nav.append(previous,next);
+ shell.append(heading,top,count,difficulty,progress,questionText,choicesBox,feedbackBox,explanationBox,status,nav);
+ content.append(shell);
  const pkg=await getOfflinePackage();
  let emqCount=0;if(pkg){emqCount=(pkg.emq_sets||[]).filter(x=>x.chapter_id===chapterId).length}else if(navigator.onLine){const emqRes=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);emqCount=emqRes.error?0:emqRes.count||0}
  if(emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
@@ -743,7 +759,6 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  }
  previous.onclick=async()=>{if(index>0){index--;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}};
  next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{message(status,"You have reached the end of this chapter.");next.disabled=true}};
- back.onclick=()=>{hideCurrentBookmark();showQuestionBank()};
  await renderQuestion();
 }
 
