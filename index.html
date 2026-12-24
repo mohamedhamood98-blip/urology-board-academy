@@ -169,7 +169,7 @@ function openOfflineDB(){return new Promise((resolve,reject)=>{const request=ind
 async function saveOfflinePackage(pkg){const d=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=d.transaction("library","readwrite");tx.objectStore("library").put(pkg,"published");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});d.close();offlinePackage=pkg}
 async function getOfflinePackage(){if(offlinePackage)return offlinePackage;try{const d=await openOfflineDB();const value=await new Promise((resolve,reject)=>{const tx=d.transaction("library","readonly");const r=tx.objectStore("library").get("published");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});d.close();offlinePackage=value;return value}catch(e){return null}}
 async function saveOfflineAnswer(answer){const d=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readwrite");tx.objectStore("answers").put(answer);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});d.close()}
-async function getOfflineAnswers(ids){const d=await openOfflineDB();const rows=await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readonly"),store=tx.objectStore("answers"),out=[];let n=0;ids.forEach(id=>{const r=store.get(id);r.onsuccess=()=>{if(r.result)out.push(r.result);if(++n===ids.length)resolve(out)};r.onerror=()=>reject(r.error)});if(!ids.length)resolve([])});d.close();return rows}
+async function getOfflineAnswers(ids){if(!ids.length)return [];const d=await openOfflineDB();const rows=await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readonly"),r=tx.objectStore("answers").getAll();r.onsuccess=()=>{const wanted=new Set(ids);resolve((r.result||[]).filter(x=>wanted.has(x.question_id)))};r.onerror=()=>reject(r.error)});d.close();return rows}
 function offlineCheckAnswer(questionId,answer){const pkg=offlinePackage;const key=pkg?.keys?.find(x=>x.question_id===questionId);const q=pkg?.questions?.find(x=>x.id===questionId);if(!key||!q)return null;const matching=q.question_type==="matching",multi=q.question_type==="multiple_select";let correct=false,correctIds=key.correct_choice_ids||[];let correctPayload=key.answer_payload||{};if(matching){correct=Object.keys(correctPayload).length===Object.keys(answer||{}).length&&Object.entries(correctPayload).every(([k,v])=>answer?.[k]===v)}else if(multi){correct=answer.length===correctIds.length&&answer.every(x=>correctIds.includes(x))}else correct=answer===key.correct_choice_id;const choice=(id)=>pkg.choices.find(x=>x.id===id);const ids=matching?[]:multi?correctIds:[key.correct_choice_id];return {is_correct:correct,correct_choice_id:key.correct_choice_id,correct_choice_ids:correctIds,correct_payload:correctPayload,correct_choice_label:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_text:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),correct_choice_labels:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_texts:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),explanation:key.explanation||q.explanation||""}}
 async function downloadOfflineLibrary(){
  const status=document.getElementById("offlineStatus");if(status)status.textContent="Preparing secure download...";
@@ -594,6 +594,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  }
  let index=Math.max(0,targetQuestionId?questions.findIndex(q=>q.id===targetQuestionId):0);
  let choicesCache=new Map();
+ if(pkg){for(const choice of (pkg.choices||[])){if(!choicesCache.has(choice.question_id))choicesCache.set(choice.question_id,[]);choicesCache.get(choice.question_id).push(choice)}for(const list of choicesCache.values())list.sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
  async function renderQuestion(){
   const q=questions[index];
   currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};refreshBookmarkButton();
@@ -607,7 +608,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   next.textContent=index===questions.length-1?"Finish chapter":"Next →";
   let choices=choicesCache.get(q.id);
   if(!choices){
-   if(pkg){choices=(pkg.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
+   if(pkg){choices=choicesCache.get(q.id)||[]}
    else if(!navigator.onLine){const localPkg=await getOfflinePackage();choices=(localPkg?.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
    else{const {data,error}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");if(error){message(status,"Could not load choices: "+error.message,true);return}choices=data||[]}
    choicesCache.set(q.id,choices);
