@@ -901,6 +901,38 @@ async function loadChapterEMQs(chapterId,title){
  await renderSet();
 }
 
+async function loadAdminUsers(status,container,summary){
+ message(status,"Loading registered accounts...");
+ container.replaceChildren();
+ const {data:users,error}=await db.rpc("admin_user_activity");
+ if(error){message(status,"Unable to load users: "+error.message,true);return}
+ const rows=users||[];
+ summary.textContent=rows.length+" registered account"+(rows.length===1?"":"s")+". Study activity is aggregated from saved sessions and answered questions.";
+ if(!rows.length){message(status,"No registered accounts found.");return}
+ const table=el("table","admin-users-table");
+ const head=el("thead");
+ const header=el("tr");
+ ["Account","Registered","Last login","Study sessions","Study time","Questions answered"].forEach(label=>header.append(el("th","",label)));
+ head.append(header);table.append(head);
+ const body=el("tbody");
+ rows.forEach(user=>{
+  const tr=el("tr");
+  const account=el("td");
+  const email=el("strong","",user.email||"No email");
+  account.append(email);
+  if(user.full_name)account.append(el("div","muted",user.full_name));
+  const registered=el("td","",user.created_at?new Date(user.created_at).toLocaleDateString():"—");
+  const lastLogin=el("td","",user.last_sign_in_at?new Date(user.last_sign_in_at).toLocaleString():"Never");
+  const sessions=el("td","",String(user.study_sessions||0));
+  const seconds=Number(user.study_seconds||0);
+  const hours=Math.floor(seconds/3600),minutes=Math.floor((seconds%3600)/60);
+  const duration=el("td","",hours+"h "+minutes+"m");
+  const answered=el("td","",String(user.answered_questions||0));
+  tr.append(account,registered,lastLogin,sessions,duration,answered);body.append(tr);
+ });
+ table.append(body);container.append(table);
+ message(status,"Account activity loaded.");
+}
 function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
 async function showAdminTools(){content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
