@@ -358,10 +358,11 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));let data,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){content.append(el("p","status","No offline library is saved on this device. Connect to the internet and download it first."));return}data=pkg.books}else{const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
+async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
- if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg)return {error:{message:"Offline library is not downloaded."},progress,tracking:false};questions=pkg.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
+ const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
+ else if(!navigator.onLine){return {error:{message:"Offline library is not downloaded."},progress,tracking:false}}
  else{
   for(let start=0;;start+=1000){const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);if(error)return {error,progress,tracking:false};const page=data||[];questions.push(...page);if(page.length<1000)break}
   if(!user){const {data}=await db.auth.getUser();user=data?.user||null;studentUser=user}
@@ -369,7 +370,7 @@ async function loadTopicProgress(chapters){
  }
  const byChapter=new Map();questions.forEach(q=>{if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());const topic=(q.topic||"General").trim()||"General",topics=byChapter.get(q.chapter_id);if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});const stat=topics.get(topic);stat.total++;if(answered.has(q.id))stat.done++});
  byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
- return {progress,tracking:navigator.onLine?!!user:!!offlinePackage};
+ return {progress,tracking:!!cachedPackage||!!user};
 }
 function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
@@ -427,9 +428,10 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
 }
 async function loadChapters(bookId,title){
  activeBookId=bookId;content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
- let data=null,error=null;
- if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
- if(error||!data){const pkg=await getOfflinePackage();if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));error=null}else{content.append(el("p","status",error?.message||"Could not load chapters."));return}}
+ let data=null,error=null;const pkg=await getOfflinePackage();
+ if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
+ else if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
+ if(error||!data){content.append(el("p","status",error?.message||"Could not load chapters."));return}
  if(!data.length){content.append(el("p","muted","No published chapters available yet."));return}
  const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
@@ -576,9 +578,10 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  top.append(count,difficulty);
  shell.append(heading,top,progress,questionText,choicesBox,feedbackBox,explanationBox,status,nav,back);
  content.append(shell);
- const {count:emqCount,error:emqCountError}=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);
- if(!emqCountError&&emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
- let questions,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){message(status,"Offline library is not downloaded on this device.",true);return}offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId)}else{const res=await db.from("questions").select("id,topic,question_text,difficulty,question_type,matching_config,explanation").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");questions=res.data;error=res.error}
+ const pkg=await getOfflinePackage();
+ let emqCount=0;if(pkg){emqCount=(pkg.emq_sets||[]).filter(x=>x.chapter_id===chapterId).length}else if(navigator.onLine){const emqRes=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);emqCount=emqRes.error?0:emqRes.count||0}
+ if(emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
+ let questions,error;if(pkg){offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId)}else if(!navigator.onLine){message(status,"Offline library is not downloaded on this device.",true);return}else{const res=await db.from("questions").select("id,topic,question_text,difficulty,question_type,matching_config,explanation").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");questions=res.data;error=res.error}
  if(error){const pkg=await getOfflinePackage();if(pkg){offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId);error=null}else{message(status,"Could not load questions: "+error.message,true);return}}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
@@ -604,7 +607,8 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   next.textContent=index===questions.length-1?"Finish chapter":"Next →";
   let choices=choicesCache.get(q.id);
   if(!choices){
-   if(!navigator.onLine){const pkg=await getOfflinePackage();choices=(pkg?.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
+   if(pkg){choices=(pkg.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
+   else if(!navigator.onLine){const localPkg=await getOfflinePackage();choices=(localPkg?.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
    else{const {data,error}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");if(error){message(status,"Could not load choices: "+error.message,true);return}choices=data||[]}
    choicesCache.set(q.id,choices);
   }
