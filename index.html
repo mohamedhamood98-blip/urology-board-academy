@@ -904,6 +904,16 @@ async function loadChapterEMQs(chapterId,title){
 function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
 async function showAdminTools(){content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
+const usersPanel=el("div","item");
+const usersHeading=el("h3","","User Management");
+const usersSummary=el("p","muted","View registered accounts and study activity.");
+const usersStatus=el("p","status","");
+const usersRefresh=el("button","secondary","Refresh users");
+const usersTableWrap=el("div","");
+usersRefresh.onclick=()=>loadAdminUsers(usersStatus,usersTableWrap,usersSummary);
+usersPanel.append(usersHeading,usersSummary,usersRefresh,usersStatus,usersTableWrap);
+content.append(usersPanel);
+loadAdminUsers(usersStatus,usersTableWrap,usersSummary);
 const form=el("div","item");form.append(el("h3","","Create a question"));
 const chapter=el("select");chapter.append(el("option","","Select chapter"));const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").order("sort_order");if(error){content.append(el("p","",error.message));return}chapters?.forEach(c=>{const o=el("option","", "Chapter "+c.chapter_number+": "+c.title);o.value=c.id;chapter.append(o)});
 const topic=el("input");topic.placeholder="Topic (e.g. Pelvic anatomy)";const difficulty=el("select");[["Easy","easy"],["Moderate","moderate"],["Difficult","difficult"]].forEach(([label,value])=>{const o=el("option","",label);o.value=value;difficulty.append(o)});
