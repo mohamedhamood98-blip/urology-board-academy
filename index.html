@@ -426,18 +426,14 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
  return {search,count,list};
 }
 async function loadChapters(bookId,title){
- activeBookId=bookId;
- content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
- const {data,error}=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");
- if(error){content.append(el("p","",error.message));return}
- if(!data?.length){content.append(el("p","muted","No published chapters available yet."));return}
- const status=el("p","muted","Calculating topic progress...");
- content.append(status);
- const stats=await loadTopicProgress(data);
- status.remove();
+ activeBookId=bookId;content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
+ let data=null,error=null;
+ if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
+ if(error||!data){const pkg=await getOfflinePackage();if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));error=null}else{content.append(el("p","status",error?.message||"Could not load chapters."));return}}
+ if(!data.length){content.append(el("p","muted","No published chapters available yet."));return}
+ const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));
- content.append(ui.search,ui.count,ui.list);
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
  const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back);
 }
 
@@ -551,7 +547,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const {count:emqCount,error:emqCountError}=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);
  if(!emqCountError&&emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
  let questions,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){message(status,"Offline library is not downloaded on this device.",true);return}offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId)}else{const res=await db.from("questions").select("id,topic,question_text,difficulty,question_type,matching_config,explanation").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");questions=res.data;error=res.error}
- if(error){message(status,"Could not load questions: "+error.message,true);return}
+ if(error){const pkg=await getOfflinePackage();if(pkg){offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId);error=null}else{message(status,"Could not load questions: "+error.message,true);return}}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  const activityByQuestion=new Map();
@@ -745,10 +741,3 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 </body>
 </html
-async function syncOfflineAnswers(){
- if(!navigator.onLine)return;const {data:{session}}=await db.auth.getSession();if(!session?.user)return;
- const d=await openOfflineDB();const rows=await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readonly"),r=tx.objectStore("answers").getAll();r.onsuccess=()=>resolve(r.result||[]);r.onerror=()=>reject(r.error)});d.close();
- const pending=rows.filter(x=>!x.synced&&x.user_id===session.user.id);if(!pending.length)return;
- for(const item of pending){const payload={user_id:item.user_id,question_id:item.question_id,activity_date:item.activity_date,is_correct:item.is_correct,selected_choice_id:item.selected_choice_id||null,selected_choice_ids:item.selected_choice_ids||null,response_payload:item.response_payload||null,answered_at:item.answered_at||new Date().toISOString()};const {error}=await db.from("daily_question_activity").upsert(payload,{onConflict:"user_id,question_id,activity_date"});if(!error){item.synced=true;await saveOfflineAnswer(item)}}
-}
->
