@@ -567,12 +567,13 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  content.append(shell);
  const {count:emqCount,error:emqCountError}=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);
  if(!emqCountError&&emqCount>0){const emqButton=el("button","secondary","Open EMQs ("+emqCount+" sets)");emqButton.onclick=()=>loadChapterEMQs(chapterId,title);shell.insertBefore(emqButton,top);}
- const {data:questions,error}=await db.from("questions").select("id,topic,question_text,difficulty,question_type,matching_config").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");
+ let questions,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){message(status,"Offline library is not downloaded on this device.",true);return}offlinePackage=pkg;questions=pkg.questions.filter(q=>q.chapter_id===chapterId)}else{const res=await db.from("questions").select("id,topic,question_text,difficulty,question_type,matching_config,explanation").eq("chapter_id",chapterId).eq("is_published",true).order("created_at");questions=res.data;error=res.error}
  if(error){message(status,"Could not load questions: "+error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");count.textContent="0 questions";nav.classList.add("hidden");return}
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
  const activityByQuestion=new Map();
- if(studentUser){
+ if(!navigator.onLine){const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>activityByQuestion.set(x.question_id,x))}
+ else if(studentUser){
   const {data:activity,error:activityError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,selected_choice_ids,response_payload").eq("user_id",studentUser.id).eq("activity_date",baghdadDate()).in("question_id",questions.map(q=>q.id));
   if(activityError){message(status,"Could not load today's saved answers: "+activityError.message,true);return}
   (activity||[]).forEach(x=>activityByQuestion.set(x.question_id,x));
@@ -592,9 +593,9 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   next.textContent=index===questions.length-1?"Finish chapter":"Next →";
   let choices=choicesCache.get(q.id);
   if(!choices){
-   const {data,error}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
-   if(error){message(status,"Could not load choices: "+error.message,true);return}
-   choices=data||[];choicesCache.set(q.id,choices);
+   if(!navigator.onLine){const pkg=await getOfflinePackage();choices=(pkg?.choices||[]).filter(x=>x.question_id===q.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
+   else{const {data,error}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");if(error){message(status,"Could not load choices: "+error.message,true);return}choices=data||[]}
+   choicesCache.set(q.id,choices);
   }
   const group=el("div","");
   const saved=activityByQuestion.get(q.id);
@@ -646,12 +647,15 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
    if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title));return}
    submit.disabled=true;message(status,"Checking your answer securely...");
    const multi=q.question_type==="multiple_select";
-   const {data:result,error:checkError}=matching?await db.rpc("check_mcq_answer_matching",{p_question_id:q.id,p_response_payload:matchingResponse}):multi?await db.rpc("check_mcq_answer_multi",{p_question_id:q.id,p_choice_ids:selectedIds}):await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selectedIds[0]});
-   if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}
-   const resultRow=Array.isArray(result)?result[0]:result;
+   let resultRow=null;
+   if(!navigator.onLine){resultRow=offlineCheckAnswer(q.id,matching?matchingResponse:multi?selectedIds:selectedIds[0]);if(!resultRow){submit.disabled=false;message(status,"Offline answer key is missing for this question. Reconnect and download the library again.",true);return}}
+   else{const {data:result,error:checkError}=matching?await db.rpc("check_mcq_answer_matching",{p_question_id:q.id,p_response_payload:matchingResponse}):multi?await db.rpc("check_mcq_answer_multi",{p_question_id:q.id,p_choice_ids:selectedIds}):await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selectedIds[0]});if(checkError){submit.disabled=false;message(status,"Answer checking is not ready: "+checkError.message,true);return}resultRow=Array.isArray(result)?result[0]:result}
    if(!resultRow){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
-   if(matching){activityByQuestion.set(q.id,{question_id:q.id,response_payload:matchingResponse});group.querySelectorAll("select").forEach(control=>control.disabled=true)}
-   else{activityByQuestion.set(q.id,{question_id:q.id,selected_choice_id:selectedIds[0],selected_choice_ids:selectedIds});group.querySelectorAll("input").forEach(input=>input.disabled=true)}
+   const savedAnswer=matching?{question_id:q.id,response_payload:matchingResponse}:{question_id:q.id,selected_choice_id:selectedIds[0],selected_choice_ids:selectedIds};
+   activityByQuestion.set(q.id,savedAnswer);
+   if(!navigator.onLine)await saveOfflineAnswer(savedAnswer);
+   if(matching){group.querySelectorAll("select").forEach(control=>control.disabled=true)}
+   else{group.querySelectorAll("input").forEach(input=>input.disabled=true)}
    submit.textContent="Answer saved ✓";
    await showFeedback(q.id,matching?matchingResponse:selectedIds);
    message(status,"Your answer has been checked and counted once toward today's target.");
@@ -660,8 +664,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  async function showFeedback(questionId,answer){
   const matching=questions[index].question_type==="matching";
   const multi=questions[index].question_type==="multiple_select";
-  const {data:result,error}=matching?await db.rpc("check_mcq_answer_matching",{p_question_id:questionId,p_response_payload:answer}):multi?await db.rpc("check_mcq_answer_multi",{p_question_id:questionId,p_choice_ids:answer}):await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:Array.isArray(answer)?answer[0]:answer});
-  const row=Array.isArray(result)?result[0]:result;
+  let row;if(!navigator.onLine)row=offlineCheckAnswer(questionId,answer);else{const {data:result,error}=matching?await db.rpc("check_mcq_answer_matching",{p_question_id:questionId,p_response_payload:answer}):multi?await db.rpc("check_mcq_answer_multi",{p_question_id:questionId,p_choice_ids:answer}):await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:Array.isArray(answer)?answer[0]:answer});row=Array.isArray(result)?result[0]:result}
   if(error||!row){message(status,"Answer saved, but feedback could not be restored.",true);return}
   const resultBox=el("div","mcq-feedback "+(row.is_correct?"correct":"incorrect"),row.is_correct?"Correct ✓":"Incorrect ✗");
   resultBox.style.background=row.is_correct?"#e8f7ee":"#fff1f0";
