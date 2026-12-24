@@ -730,7 +730,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const toolbar=el("div","mcq-utility-bar");
  const toolActions=el("div","mcq-utility-actions");
  const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=returnFromMCQ;
- const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=toggleCurrentBookmark;
+ const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=()=>{toggleCurrentBookmark();const saved=getBookmarks().some(item=>item.questionId===currentBookmark?.questionId);bookmarkTool.textContent=saved?"★":"☆";bookmarkTool.classList.toggle("saved",saved)};
  const scoreTool=el("span","mcq-tool mcq-tool-score","0/"+questions.length);scoreTool.setAttribute("aria-label","Answered questions");
  const reviewTool=el("span","mcq-tool mcq-tool-review","Review");reviewTool.title="MCQ review mode";
  const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");
@@ -787,6 +787,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   const bookmarked=getBookmarks().some(item=>item.questionId===q.id);
   bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);
   bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";
+  themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";
   difficulty.textContent=[q.topic,q.difficulty].filter(Boolean).join(" · ");
   questionText.textContent=q.question_text;
   choicesBox.replaceChildren();feedbackBox.replaceChildren();explanationBox.replaceChildren();
@@ -857,6 +858,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
    if(!resultRow){submit.disabled=false;message(status,"No answer key is available for this question yet.",true);return}
    const savedAnswer={question_id:q.id,user_id:studentUser?.id||null,activity_date:baghdadDate(),answered_at:new Date().toISOString(),is_correct:!!resultRow.is_correct,...(matching?{response_payload:matchingResponse}:{selected_choice_id:selectedIds[0],selected_choice_ids:selectedIds})};
    activityByQuestion.set(q.id,savedAnswer);
+   scoreTool.textContent=activityByQuestion.size+"/"+questions.length;
    if(!navigator.onLine)await saveOfflineAnswer(savedAnswer);else if(studentUser)await saveOfflineAnswer({...savedAnswer,synced:true});
    if(matching){group.querySelectorAll("select").forEach(control=>control.disabled=true)}
    else{group.querySelectorAll("input").forEach(input=>input.disabled=true)}
