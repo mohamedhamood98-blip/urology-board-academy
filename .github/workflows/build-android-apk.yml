@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: true
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
@@ -34,6 +36,15 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
       - name: Build debug APK
         run: gradle --no-daemon -p android :app:assembleDebug
+      - name: Publish public APK download
+        run: |
+          mkdir -p downloads
+          cp android/app/build/outputs/apk/debug/app-debug.apk downloads/UroExpert.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add downloads/UroExpert.apk
+          git commit -m "Publish latest UroExpert Android APK" || echo "No APK changes to publish"
+          git push
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
