@@ -287,7 +287,7 @@ async function showBookmarkedQuestions(){
 }
 
 
-let activeBookId=null,activeChapterId=null,adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
+let activeBookId=null,activeBookTitle=null,activeChapterId=null,mcqReturnAction=null,mcqReturnLabel="Back",adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 function addViewBack(parent,action,label="Back"){const row=el("div","view-back-row");const btn=el("button","view-back");btn.type="button";const arrow=el("span","back-arrow","←");arrow.setAttribute("aria-hidden","true");btn.append(arrow,document.createTextNode(label));btn.onclick=action;row.append(btn);parent.prepend(row);return row}
 
@@ -494,7 +494,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
 }
 let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
- activeBookId=bookId;content.dataset.view="book-chapters";content.replaceChildren();addViewBack(content,()=>chapterListBack(),"Back");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
+ activeBookId=bookId;activeBookTitle=title;content.dataset.view="book-chapters";content.replaceChildren();addViewBack(content,()=>chapterListBack(),"Back");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  let data=null,error=null;const pkg=await getOfflinePackage();
  if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
  else if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
@@ -648,9 +648,18 @@ async function showQuestionBank(){
  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>showQuestionBank());
  content.append(ui.search,ui.count,ui.list);
 }
+function returnFromMCQ(){
+ document.body.classList.remove("mcq-focus-mode");hideCurrentBookmark();
+ const action=mcqReturnAction||showQuestionBank;mcqReturnAction=null;mcqReturnLabel="Back";action();
+}
 async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
+ const originView=content.dataset.view;
+ if(originView==="book-chapters"&&activeBookId){const bookId=activeBookId,bookTitle=activeBookTitle;mcqReturnAction=()=>loadChapters(bookId,bookTitle);mcqReturnLabel="Back to Chapters"}
+ else if(originView==="question-bank"){mcqReturnAction=showQuestionBank;mcqReturnLabel="Question Bank"}
+ else if(originView==="home"){mcqReturnAction=showHomeDashboard;mcqReturnLabel="Home"}
+ else {mcqReturnAction=showQuestionBank;mcqReturnLabel="Question Bank"}
  setWelcomeVisible(false);enterStudyArea();activeChapterId=chapterId;document.body.classList.add("mcq-focus-mode");
- content.dataset.view="mcq";content.replaceChildren();addViewBack(content,()=>{document.body.classList.remove("mcq-focus-mode");hideCurrentBookmark();showQuestionBank()},"Question Bank");
+ content.dataset.view="mcq";content.replaceChildren();addViewBack(content,returnFromMCQ,mcqReturnLabel);
  const shell=el("div","mcq-shell");
  const heading=el("h2","",title+" — MCQs");
  let savedFontSize=20;try{savedFontSize=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
