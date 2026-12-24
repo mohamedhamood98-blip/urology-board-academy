@@ -888,37 +888,57 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   let sentinelCount=0;
   function armBack(){
     try{
+      if(history.state && history.state.urologyAppBack===true)return;
       history.pushState({urologyAppBack:true,serial:++sentinelCount},"",location.href);
     }catch(error){console.warn("Back navigation setup:",error)}
+  }
+  function currentBackButton(root){
+    if(!root)return null;
+    return root.querySelector(".view-back-row .view-back, .view-back");
   }
   function routeBack(){
     if(routing)return;
     const menu=document.getElementById("appMenu");
-    const content=document.getElementById("content");
+    const root=document.getElementById("content");
     let action=null;
     if(menu?.classList.contains("open")){
       action=()=>closeAppMenu();
-    }else if(document.body.classList.contains("mcq-focus-mode")){
-      const mcqBack=content?.querySelector(".mcq-shell")?.previousElementSibling?.querySelector(".view-back");
-      const back=mcqBack||content?.querySelector(".view-back");
-      if(back)action=()=>back.click();
-    }else if(content?.dataset.view==="book-chapters"){
-      action=()=>{if(typeof chapterListBack==="function")chapterListBack();else showHomeDashboard()};
     }else{
-      const back=content?.querySelector(".view-back");
+      const view=root?.dataset.view||"";
+      const back=currentBackButton(root);
+      if(view==="home"||view==="dashboard"||view===""){
+        // The home screen is the app root; allow Android/Chrome to leave normally.
+        return;
+      }
       if(back)action=()=>back.click();
-      else{
-        const fallback=content&&Array.from(content.querySelectorAll("button")).find(button=>/^(Back|Home|Exit exam)\\b/i.test((button.textContent||"").trim()));
-        if(fallback)action=()=>fallback.click();
+      else if(view==="book-chapters"){
+        action=()=>{if(typeof chapterListBack==="function")chapterListBack();else showHomeDashboard()};
+      }else if(view==="mcq"||document.body.classList.contains("mcq-focus-mode")){
+        action=()=>returnFromMCQ();
       }
     }
-    // At the root screen, do not add another history entry: let Android close/navigate away.
     if(!action)return;
     routing=true;
-    armBack();
-    try{action()}finally{routing=false}
+    try{action()}catch(error){console.warn("In-app back navigation:",error)}
+    finally{
+      routing=false;
+      // Re-arm after the screen's own back action has started.
+      Promise.resolve().then(armBack);
+    }
   }
   window.addEventListener("popstate",routeBack);
+  window.addEventListener("pageshow",armBack);
+  window.addEventListener("focus",armBack);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)armBack()});
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"||event.key==="Backspace"){
+      const root=document.getElementById("content");
+      if(root?.dataset.view && root.dataset.view!=="home"){
+        event.preventDefault();
+        routeBack();
+      }
+    }
+  });
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",armBack,{once:true});
   else armBack();
 })();
