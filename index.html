@@ -167,6 +167,7 @@ header{position:relative;padding:22px 64px}
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
  <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
+ <button class="secondary" type="button" onclick="menuAction(showSettings)">Settings</button>
  <button class="secondary" type="button" onclick="menuAction(showBookmarkedQuestions)">★ Bookmarked Questions</button>
 </aside>
 <main>
@@ -265,6 +266,24 @@ function addViewBack(parent,action,label="Back"){const row=el("div","view-back-r
 
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
+function showSettings(){
+ setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
+ addViewBack(content,showHomeDashboard,"Home");
+ content.append(el("h2","","Settings"),el("p","muted","Personalize your study experience."));
+ const panel=el("section","item");
+ panel.append(el("h3","","MCQ text size"));
+ panel.append(el("p","muted","Adjust the question and answer text. Your choice is saved on this device and applied to every MCQ."));
+ const row=el("div","mcq-font-tools");
+ const label=el("label","","Font size");
+ const slider=el("input");slider.type="range";slider.min="15";slider.max="30";slider.step="1";slider.setAttribute("aria-label","MCQ font size");
+ const value=el("span","mcq-font-value","");
+ let current=20;try{current=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
+ slider.value=String(Math.min(30,Math.max(15,current)));value.textContent=slider.value+" px";
+ slider.oninput=()=>{const size=Math.min(30,Math.max(15,Number(slider.value)||20));value.textContent=size+" px";try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(e){}};
+ row.append(label,slider,value);panel.append(row);
+ const note=el("p","muted","The setting is saved automatically whenever you move the slider.");
+ panel.append(note);content.append(panel);
+}
 async function showHomeDashboard(){
  setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
  content.replaceChildren();
