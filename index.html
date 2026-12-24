@@ -493,7 +493,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
  return {search,count,list};
 }
 async function loadChapters(bookId,title){
- activeBookId=bookId;content.replaceChildren();addViewBack(content,showLibrary,"Medical Library");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
+ activeBookId=bookId;content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  let data=null,error=null;const pkg=await getOfflinePackage();
  if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
  else if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
@@ -502,7 +502,7 @@ async function loadChapters(bookId,title){
  const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
- const back=el("button","secondary","Back to Library");back.onclick=showLibrary;content.append(back);
+ const back=el("button","secondary","Back to Home");back.onclick=showHomeDashboard;content.append(back);
 }
 
 function baghdadDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
