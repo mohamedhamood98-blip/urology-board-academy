@@ -873,38 +873,40 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 <script>
 (function(){
-  let backFromInnerView=false;
-  let backSerial=0;
+  let handlingBack=false;
   function installAppBack(){
-    history.pushState({urologyAppBack:true,serial:++backSerial},"",location.href);
+    try{history.pushState({urologyAppBack:true,stamp:Date.now()},"",location.href)}catch(e){}
   }
-  function goOneStepBack(){
-    const menu=document.getElementById("appMenu");
-    if(menu?.classList.contains("open")){
-      if(typeof closeAppMenu==="function") closeAppMenu();
-      return;
+  function routeBack(){
+    if(handlingBack)return;
+    handlingBack=true;
+    try{
+      const menu=document.getElementById("appMenu");
+      if(menu?.classList.contains("open")){
+        if(typeof closeAppMenu==="function")closeAppMenu();
+        return;
+      }
+      const content=document.getElementById("content");
+      const back=content?.querySelector(".view-back");
+      if(back){
+        back.click();
+        return;
+      }
+      const fallback=content&&Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\b/i.test((b.textContent||"").trim()));
+      if(fallback){
+        fallback.click();
+        return;
+      }
+      if(content&&content.children.length&&typeof showHomeDashboard==="function"){
+        showHomeDashboard();
+      }
+    }finally{
+      setTimeout(()=>{handlingBack=false;installAppBack()},80);
     }
-    if(backFromInnerView){
-      backFromInnerView=false;
-      if(typeof showHomeDashboard==="function") showHomeDashboard();
-      return;
-    }
-    const back=document.querySelector("#content .view-back");
-    if(back){
-      backFromInnerView=true;
-      back.click();
-      return;
-    }
-    const content=document.getElementById("content");
-    const fallback=content && Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\\b/i.test((b.textContent||"").trim()));
-    if(fallback){fallback.click();return;}
-    if(typeof showHomeDashboard==="function" && content && content.children.length) showHomeDashboard();
   }
-  window.addEventListener("popstate",function(){
-    installAppBack();
-    goOneStepBack();
-  });
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",installAppBack,{once:true});
+  window.addEventListener("popstate",routeBack);
+  window.addEventListener("pageshow",installAppBack);
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installAppBack,{once:true});
   else installAppBack();
 })();
 </script>
