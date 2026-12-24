@@ -873,9 +873,10 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 <script>
 (function(){
+  let backFromInnerView=false;
+  let backSerial=0;
   function installAppBack(){
-    if(history.state && history.state.urologyAppBack) return;
-    history.pushState({urologyAppBack:true},"",location.href);
+    history.pushState({urologyAppBack:true,serial:++backSerial},"",location.href);
   }
   function goOneStepBack(){
     const menu=document.getElementById("appMenu");
@@ -883,16 +884,25 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       if(typeof closeAppMenu==="function") closeAppMenu();
       return;
     }
+    if(backFromInnerView){
+      backFromInnerView=false;
+      if(typeof showHomeDashboard==="function") showHomeDashboard();
+      return;
+    }
     const back=document.querySelector("#content .view-back");
-    if(back){back.click();return;}
+    if(back){
+      backFromInnerView=true;
+      back.click();
+      return;
+    }
     const content=document.getElementById("content");
-    const fallback=content && Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\b/i.test((b.textContent||"").trim()));
+    const fallback=content && Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\\b/i.test((b.textContent||"").trim()));
     if(fallback){fallback.click();return;}
     if(typeof showHomeDashboard==="function" && content && content.children.length) showHomeDashboard();
   }
   window.addEventListener("popstate",function(){
-    goOneStepBack();
     installAppBack();
+    goOneStepBack();
   });
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",installAppBack,{once:true});
   else installAppBack();
