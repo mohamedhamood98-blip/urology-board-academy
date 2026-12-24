@@ -570,8 +570,8 @@ function showStudentLogin(afterLogin){
   else showLibrary();
  };
  const normalizePhone=(value)=>{
-  let p=value.replace(/[\\s()\\-]/g,"");
-  if(/^07\\d{9}$/.test(p))p="+964"+p.slice(1);
+  let p=value.replace(/[\s()\-]/g,"");
+  if(/^07\d{9}$/.test(p))p="+964"+p.slice(1);
   return p;
  };
  signIn.onclick=async()=>{
@@ -593,7 +593,7 @@ function showStudentLogin(afterLogin){
   if(value.includes("@"))result=await db.auth.signUp({email:value,password});
   else{
    const phone=normalizePhone(value);
-   if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){signUp.disabled=false;message(status,"Enter an international phone number, e.g. +9647XXXXXXXXX. Iraqi numbers beginning with 07 are also accepted.",true);return}
+   if(!/^\+[1-9]\d{7,14}$/.test(phone)){signUp.disabled=false;message(status,"Enter an international phone number, e.g. +9647XXXXXXXXX. Iraqi numbers beginning with 07 are also accepted.",true);return}
    pendingPhone=phone;
    result=await db.auth.signUp({phone,password,options:{channel:"sms"}});
   }
@@ -616,7 +616,7 @@ function showStudentLogin(afterLogin){
  };
  verify.onclick=async()=>{
   const token=otp.value.trim();
-  if(!pendingPhone||!/^\\d{6}$/.test(token)){message(status,"Enter the 6-digit code sent to your phone.",true);return}
+  if(!pendingPhone||!/^\d{6}$/.test(token)){message(status,"Enter the 6-digit code sent to your phone.",true);return}
   verify.disabled=true;message(status,"Verifying phone number...");
   const {data,error}=await db.auth.verifyOtp({phone:pendingPhone,token,type:"sms"});
   verify.disabled=false;
