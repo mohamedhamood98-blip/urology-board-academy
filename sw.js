@@ -1,4 +1,4 @@
-const CACHE_NAME = "urology-board-academy-shell-v30";
+const CACHE_NAME = "urology-board-academy-shell-v31";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
@@ -51,6 +51,16 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+    const isAppDocument = request.mode === "navigate" || url.pathname.endsWith("/index.html") || url.pathname === "/";
+    if (isAppDocument) {
+      try {
+        const response = await fetch(request, {cache:"no-cache"});
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (_) {
+        return (await cache.match(request)) || cache.match("./index.html");
+      }
+    }
     const cached = await cache.match(request);
     if (cached) return cached;
     try {
