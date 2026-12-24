@@ -1,4 +1,4 @@
-const CACHE_NAME = "urology-board-academy-shell-v36";
+const CACHE_NAME = "urology-board-academy-shell-v37";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
