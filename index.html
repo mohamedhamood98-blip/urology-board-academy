@@ -173,6 +173,13 @@ body.mcq-focus-mode .view-back-row,body.mcq-focus-mode .mcq-topline,body.mcq-foc
 body.mcq-focus-mode .mcq-shell{max-width:780px;margin:0 auto;padding:10px 0 100px}
 body.mcq-focus-mode .mcq-question{margin-top:8px}
 body.mcq-focus-mode .mcq-navigation{position:fixed;left:12px;right:12px;bottom:8px;max-width:780px;margin:0 auto}
+
+body.auth-required>header,body.auth-required>footer,body.auth-required>#appMenu,body.auth-required>#appMenuBackdrop{display:none!important}
+body.auth-required>main{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+body.auth-required #content{width:min(100%,560px);margin:auto}
+.student-auth-card{display:flex;flex-direction:column;gap:12px;max-width:480px;margin:0 auto;padding:clamp(18px,4vw,30px);border:1px solid var(--border);border-radius:18px;background:var(--surface)}
+.student-auth-card input{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,var(--surface));color:var(--text);font:inherit}
+.student-auth-card button{width:100%;min-height:46px}
 </style>
 </head>
 <body>
@@ -544,37 +551,97 @@ function leaveStudyArea(){autoStudyMode=false;stopStudyTracking()}
 window.addEventListener("pagehide",()=>{if(activeStudySession){const session=activeStudySession;const now=new Date();const dayEnd=new Date(session.study_date+"T00:00:00+03:00");dayEnd.setDate(dayEnd.getDate()+1);const end=now>dayEnd?dayEnd:now;const seconds=Math.max(0,Math.floor((end-new Date(session.started_at))/1000));db.from("study_sessions").update({ended_at:end.toISOString(),duration_seconds:seconds}).eq("id",session.id)}});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&autoStudyMode)startStudyTracking();});
 function showStudentLogin(afterLogin){
- content.replaceChildren(el("h2","","Student Account"));
- const email=el("input");email.type="email";email.placeholder="Email";email.autocomplete="email";
- const pass=el("input");pass.type="password";pass.placeholder="Password (at least 8 characters)";pass.autocomplete="new-password";
+ content.replaceChildren();
+ const card=el("section","student-auth-card");
+ card.append(el("h2","","Urology Board Academy"),el("p","muted","Create a student account or sign in to continue. An account is required to access the library."));
+ const identifier=el("input");identifier.type="text";identifier.placeholder="Email address or phone (+9647...)";identifier.autocomplete="username";identifier.setAttribute("aria-label","Email address or phone number");
+ const pass=el("input");pass.type="password";pass.placeholder="Password (at least 8 characters)";pass.autocomplete="current-password";pass.setAttribute("aria-label","Password");
+ const otp=el("input");otp.type="text";otp.inputMode="numeric";otp.autocomplete="one-time-code";otp.maxLength=6;otp.placeholder="6-digit SMS verification code";otp.style.display="none";otp.setAttribute("aria-label","SMS verification code");
  const status=el("p","status","");
  const signIn=el("button","","Sign in");
  const signUp=el("button","secondary","Create student account");
+ const verify=el("button","primary","Verify phone number");verify.style.display="none";
+ let pendingPhone="";
+ const finish=async(user)=>{
+  studentUser=user||null;
+  document.body.classList.remove("auth-required");
+  if(afterLogin){await afterLogin()}
+  else if(autoStudyMode){await startStudyTracking();showQuestionBank()}
+  else showLibrary();
+ };
+ const normalizePhone=(value)=>{
+  let p=value.replace(/[\\s()\\-]/g,"");
+  if(/^07\\d{9}$/.test(p))p="+964"+p.slice(1);
+  return p;
+ };
  signIn.onclick=async()=>{
-  if(!email.value.trim()||!pass.value){message(status,"Enter your email and password.",true);return}
-  message(status,"Signing in...");
-  const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:pass.value});
+  const value=identifier.value.trim(),password=pass.value;
+  if(!value||!password){message(status,"Enter your email or phone number and password.",true);return}
+  message(status,"Signing in...");signIn.disabled=true;
+  const credentials=value.includes("@")?{email:value,password}:{phone:normalizePhone(value),password};
+  const {data,error}=await db.auth.signInWithPassword(credentials);
+  signIn.disabled=false;
   if(error){message(status,error.message,true);return}
-  studentUser=data.user;
-  if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard()
+  await finish(data.user);
  };
  signUp.onclick=async()=>{
-  const address=email.value.trim();
-  if(!address||!pass.value){message(status,"Enter your email and password to create an account.",true);return}
-  if(pass.value.length<8){message(status,"Use a password with at least 8 characters.",true);return}
+  const value=identifier.value.trim(),password=pass.value;
+  if(!value||!password){message(status,"Enter your email or phone number and password.",true);return}
+  if(password.length<8){message(status,"Use a password with at least 8 characters.",true);return}
   signUp.disabled=true;message(status,"Creating student account...");
-  const {data,error}=await db.auth.signUp({email:address,password:pass.value});
-  signUp.disabled=false;
-  if(error){message(status,error.message,true);return}
-  if(data.session&&data.user){
-   studentUser=data.user;
-   message(status,"Student account created successfully.");
-   if(afterLogin){await afterLogin()}else if(autoStudyMode){await startStudyTracking();showQuestionBank()}else showStudyDashboard();
-  }else{
-   message(status,"Account created. Check your email to confirm the address, then return here and sign in.");
+  let result;
+  if(value.includes("@"))result=await db.auth.signUp({email:value,password});
+  else{
+   const phone=normalizePhone(value);
+   if(!/^\\+[1-9]\\d{7,14}$/.test(phone)){signUp.disabled=false;message(status,"Enter an international phone number, e.g. +9647XXXXXXXXX. Iraqi numbers beginning with 07 are also accepted.",true);return}
+   pendingPhone=phone;
+   result=await db.auth.signUp({phone,password,options:{channel:"sms"}});
   }
+  signUp.disabled=false;
+  const {data,error}=result;
+  if(error){
+   const phoneMode=!value.includes("@");
+   message(status,phoneMode?"Phone registration could not be completed. Confirm that Phone authentication and an SMS provider (such as Twilio or Vonage) are enabled in Supabase. Details: "+error.message:error.message,true);
+   return;
+  }
+  if(!value.includes("@")){
+   if(data.session&&data.user?.phone_confirmed_at){message(status,"Phone number confirmed. Account created.");await finish(data.user);return}
+   otp.style.display="";verify.style.display="";
+   identifier.disabled=true;pass.disabled=true;signIn.style.display="none";signUp.style.display="none";
+   message(status,"A verification code was requested for "+pendingPhone+". Enter the 6-digit SMS code to activate your account.");
+   return;
+  }
+  if(data.session&&data.user){message(status,"Student account created.");await finish(data.user)}
+  else message(status,"Account created. Check your email to confirm it, then sign in.");
  };
- content.append(email,pass,signIn,signUp,status,el("p","muted","New students can create their own account. Student accounts receive the standard user role; administrator access is not granted by registration."));
+ verify.onclick=async()=>{
+  const token=otp.value.trim();
+  if(!pendingPhone||!/^\\d{6}$/.test(token)){message(status,"Enter the 6-digit code sent to your phone.",true);return}
+  verify.disabled=true;message(status,"Verifying phone number...");
+  const {data,error}=await db.auth.verifyOtp({phone:pendingPhone,token,type:"sms"});
+  verify.disabled=false;
+  if(error){message(status,error.message,true);return}
+  await finish(data.user);
+ };
+ card.append(identifier,pass,signIn,signUp,otp,verify,status,el("p","muted","Each registration receives standard Student access. Administrator access is never granted through public registration."));
+ content.append(card);
+}
+async function bootAuthentication(){
+ document.body.classList.add("auth-required");
+ setWelcomeVisible(false);
+ try{
+  const {data,error}=await db.auth.getSession();
+  if(error)throw error;
+  if(data?.session?.user){
+   studentUser=data.session.user;
+   document.body.classList.remove("auth-required");
+   showLibrary();
+  }else showStudentLogin();
+ }catch(e){
+  showStudentLogin();
+  const s=content.querySelector(".status");
+  if(s)message(s,"Please sign in. Authentication check: "+(e.message||String(e)),true);
+ }
 }
 async function showStudyDashboard(){
  setWelcomeVisible(false);
@@ -828,7 +895,7 @@ async function saveQuestion(v){if(!v.chapter||!v.question.trim()||!v.choiceInput
 const rows=v.choiceInputs.filter(x=>x.value.trim()).map((x)=>({question_id:q.id,choice_label:String.fromCharCode(65+v.choiceInputs.indexOf(x)),choice_text:x.value.trim(),sort_order:v.choiceInputs.indexOf(x)+1}));const {data:choices,error:cerr}=await db.from("answer_choices").insert(rows).select("id,choice_label");if(cerr){message(v.status,"Question saved, but choices failed: "+cerr.message,true);return}
 const correctChoice=choices.find(c=>c.choice_label===v.correct);if(!correctChoice){message(v.status,"Question and choices saved, but correct option could not be linked.",true);return}
 const {error:kerr}=await db.from("question_keys").insert({question_id:q.id,correct_choice_id:correctChoice.id,explanation:v.explanation||null});if(kerr){message(v.status,"Question and choices saved, but answer key failed: "+kerr.message,true);return}message(v.status,"Question, choices, and answer key saved successfully.");}
-showLibrary();
+bootAuthentication();
 </script>
 <script>
 if ("serviceWorker" in navigator && location.protocol === "https:") {
