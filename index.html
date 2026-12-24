@@ -358,35 +358,16 @@ async function loadPartExam(chapters,partTitle){
 
 async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));let data,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){content.append(el("p","status","No offline library is saved on this device. Connect to the internet and download it first."));return}data=pkg.books}else{const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted","No published books available yet."));return}data.forEach(b=>{const box=el("div","item");box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=()=>loadChapters(b.id,b.title);box.append(btn);content.append(box)})}
 async function loadTopicProgress(chapters){
- const chapterIds=chapters.map(c=>c.id);
- const progress=new Map();
- let questions=[];
- for(let start=0;;start+=1000){
-  const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);
-  if(error)return {error,progress,tracking:false};
-  const page=data||[];questions.push(...page);if(page.length<1000)break;
+ const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
+ if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg)return {error:{message:"Offline library is not downloaded."},progress,tracking:false};questions=pkg.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
+ else{
+  for(let start=0;;start+=1000){const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);if(error)return {error,progress,tracking:false};const page=data||[];questions.push(...page);if(page.length<1000)break}
+  if(!user){const {data}=await db.auth.getUser();user=data?.user||null;studentUser=user}
+  if(user){for(let start=0;;start+=1000){const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).order("answered_at",{ascending:true}).range(start,start+999);if(error)return {error,progress,tracking:false};const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break}}
  }
- let user=studentUser;
- if(!user){const {data}=await db.auth.getUser();user=data?.user||null;studentUser=user}
- let answered=new Set();
- if(user){
-  for(let start=0;;start+=1000){
-   const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).order("answered_at",{ascending:true}).range(start,start+999);
-   if(error)return {error,progress,tracking:false};
-   const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break;
-  }
- }
- const byChapter=new Map();
- questions.forEach(q=>{
-  if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());
-  const topic=(q.topic||"General").trim()||"General";
-  const topics=byChapter.get(q.chapter_id);
-  if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});
-  const stat=topics.get(topic);stat.total++;
-  if(user&&answered.has(q.id))stat.done++;
- });
+ const byChapter=new Map();questions.forEach(q=>{if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());const topic=(q.topic||"General").trim()||"General",topics=byChapter.get(q.chapter_id);if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});const stat=topics.get(topic);stat.total++;if(answered.has(q.id))stat.done++});
  byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
- return {progress,tracking:!!user};
+ return {progress,tracking:navigator.onLine?!!user:!!offlinePackage};
 }
 function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
