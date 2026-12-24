@@ -873,13 +873,18 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 
 <script>
 (function(){
-  let handlingBack=false;
-  function installAppBack(){
-    try{history.pushState({urologyAppBack:true,stamp:Date.now()},"",location.href)}catch(e){}
+  let routing=false;
+  let sentinelCount=0;
+  function armBack(){
+    try{
+      history.pushState({urologyAppBack:true,serial:++sentinelCount},"",location.href);
+    }catch(error){console.warn("Back navigation setup:",error)}
   }
   function routeBack(){
-    if(handlingBack)return;
-    handlingBack=true;
+    if(routing)return;
+    routing=true;
+    // Re-arm synchronously: Android may deliver the next Back press immediately.
+    armBack();
     try{
       const menu=document.getElementById("appMenu");
       if(menu?.classList.contains("open")){
@@ -892,7 +897,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
         back.click();
         return;
       }
-      const fallback=content&&Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\b/i.test((b.textContent||"").trim()));
+      const fallback=content&&Array.from(content.querySelectorAll("button")).find(button=>/^(Back|Home|Exit exam)\\b/i.test((button.textContent||"").trim()));
       if(fallback){
         fallback.click();
         return;
@@ -901,13 +906,13 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
         showHomeDashboard();
       }
     }finally{
-      setTimeout(()=>{handlingBack=false;installAppBack()},80);
+      routing=false;
     }
   }
   window.addEventListener("popstate",routeBack);
-  window.addEventListener("pageshow",installAppBack);
-  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",installAppBack,{once:true});
-  else installAppBack();
+  window.addEventListener("pageshow",armBack);
+  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",armBack,{once:true});
+  else armBack();
 })();
 </script>
 </body>
