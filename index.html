@@ -690,7 +690,7 @@ async function loadChapterEMQs(chapterId,title){
  content.replaceChildren();addViewBack(content,()=>loadChapterQuestions(chapterId,title),"Back to MCQs");
  const shell=el("div","mcq-shell");content.append(shell);
  shell.append(el("h2","",title+" — EMQs"),el("p","muted","Extended Matching Questions · Select the best option for each numbered item."));
- const {data:sets,error}=await db.from("emq_sets").select("id,source_question_number,title,instructions,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number");
+ let sets,error;if(!navigator.onLine){const pkg=await getOfflinePackage();if(!pkg){shell.append(el("p","status","Offline library is not downloaded."));return}sets=pkg.emqSets.filter(x=>x.chapter_id===chapterId).sort((a,b)=>(a.source_question_number||0)-(b.source_question_number||0))}else{const res=await db.from("emq_sets").select("id,source_question_number,title,instructions,reference_text").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number");sets=res.data;error=res.error}
  if(error){shell.append(el("p","status",error.message));return}
  if(!sets?.length){shell.append(el("p","muted","No EMQ sets are published in this chapter yet."));return}
  const setPicker=el("select");sets.forEach(s=>{const o=el("option","","Q"+s.source_question_number+" · "+s.title);o.value=s.id;setPicker.append(o)});
@@ -701,12 +701,9 @@ async function loadChapterEMQs(chapterId,title){
  async function renderSet(){
   status.textContent="Loading EMQ set...";list.replaceChildren();submit.disabled=false;
   const set=sets.find(x=>x.id===setPicker.value);
-  const [cr,ir]=await Promise.all([
-   db.from("emq_choices").select("choice_label,choice_text,sort_order").eq("set_id",set.id).order("sort_order"),
-   db.from("emq_items").select("id,item_number,item_text,sort_order").eq("set_id",set.id).order("sort_order")
-  ]);
-  if(cr.error||ir.error){status.textContent="Could not load this EMQ set: "+(cr.error||ir.error).message;return}
-  currentChoices=cr.data||[];currentItems=ir.data||[];answerInputs=new Map();
+  if(!navigator.onLine){const pkg=await getOfflinePackage();currentChoices=(pkg?.emqChoices||[]).filter(x=>x.set_id===set.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0));currentItems=(pkg?.emqItems||[]).filter(x=>x.set_id===set.id).sort((a,b)=>(a.sort_order||0)-(b.sort_order||0))}
+  else{const [cr,ir]=await Promise.all([db.from("emq_choices").select("choice_label,choice_text,sort_order").eq("set_id",set.id).order("sort_order"),db.from("emq_items").select("id,item_number,item_text,sort_order").eq("set_id",set.id).order("sort_order")]);if(cr.error||ir.error){status.textContent="Could not load this EMQ set: "+(cr.error||ir.error).message;return}currentChoices=cr.data||[];currentItems=ir.data||[]}
+  answerInputs=new Map();
   setInfo.textContent=set.instructions+" · "+currentItems.length+" items · "+set.reference_text;
   currentItems.forEach(item=>{
    const card=el("div","item");card.append(el("strong","",""+item.item_number+". "+item.item_text));
@@ -722,9 +719,9 @@ async function loadChapterEMQs(chapterId,title){
   const answers=currentItems.map(i=>({item_number:i.item_number,choice_label:answerInputs.get(i.item_number)?.value||""}));
   if(answers.some(a=>!a.choice_label)){status.textContent="Please answer every item before checking.";return}
   submit.disabled=true;status.textContent="Checking answers...";
-  const {data,error}=await db.rpc("check_emq_set",{p_set_id:setPicker.value,p_answers:answers});
-  if(error){submit.disabled=false;status.textContent="Could not check answers: "+error.message;return}
-  const results=data||[];const correct=results.filter(x=>x.is_correct).length;
+  let results=[];if(!navigator.onLine){const pkg=await getOfflinePackage();results=answers.map(a=>{const item=currentItems.find(i=>i.item_number===a.item_number),key=pkg?.emqKeys?.find(k=>k.item_id===item?.id),choice=currentChoices.find(x=>x.choice_label===key?.correct_choice_label);return {item_number:a.item_number,is_correct:a.choice_label===key?.correct_choice_label,correct_choice_label:key?.correct_choice_label||"—",correct_choice_text:choice?.choice_text||"",explanation:key?.explanation||item?.explanation||""}});if(results.some(x=>x.correct_choice_label==="—")){submit.disabled=false;status.textContent="Missing EMQ answer key. Re-download the library online.";return}}
+  else{const {data,error}=await db.rpc("check_emq_set",{p_set_id:setPicker.value,p_answers:answers});if(error){submit.disabled=false;status.textContent="Could not check answers: "+error.message;return}results=data||[]}
+  const correct=results.filter(x=>x.is_correct).length;
   results.forEach(r=>{
    const card=[...list.children].find(x=>x.querySelector("strong")?.textContent.startsWith(r.item_number+". "));
    if(!card)return;
