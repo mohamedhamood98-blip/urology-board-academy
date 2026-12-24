@@ -169,6 +169,21 @@ header{position:relative;padding:22px 64px}
 .chapter-only-progress{width:116px;flex:0 0 116px;text-align:right}.chapter-only-percent{display:block;font-size:14px;color:var(--text);font-variant-numeric:tabular-nums;margin-bottom:2px}.chapter-only-count{display:block;font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap;margin-bottom:5px;font-variant-numeric:tabular-nums}.chapter-only-bar{height:6px;width:100%;background:var(--border);border-radius:20px;overflow:hidden}.chapter-only-bar span{display:block;height:100%;background:#0d9488;border-radius:20px}
 
 
+/* Chapter question index: preserves original MCQ card layout */
+.mcq-index-panel{margin:28px 0 18px;padding:18px 16px 20px;background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 3px 12px rgba(20,35,55,.07)}
+.mcq-index-heading{display:flex;align-items:center;gap:9px;margin-bottom:16px;font-size:17px;font-weight:850;color:var(--text)}
+.mcq-index-subtitle{font-size:12px;color:var(--muted);font-weight:500;margin-top:3px}
+.mcq-index-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;max-height:390px;overflow-y:auto;padding:2px 4px 2px 0;overscroll-behavior:contain}
+.mcq-index-number{min-width:0;aspect-ratio:1/1;border:1.5px solid var(--border);border-radius:13px;background:var(--soft);color:var(--text);font-size:16px;font-weight:850;font-variant-numeric:tabular-nums}
+.mcq-index-number.correct{background:#dcf5eb;border-color:#9bd9c3;color:#218b68}
+.mcq-index-number.incorrect{background:#fde4e9;border-color:#e9a9b8;color:#d23859}
+.mcq-index-number.current{background:#2864e8;border:2px solid #2864e8;color:white;box-shadow:0 0 0 3px rgba(40,100,232,.16)}
+.mcq-index-number:focus-visible{outline:3px solid #83aaff;outline-offset:2px}
+body.dark .mcq-index-number.correct{background:#183d32;border-color:#286a52;color:#9ce0c1}
+body.dark .mcq-index-number.incorrect{background:#482630;border-color:#854052;color:#ffb5c3}
+body.dark .mcq-index-number.current{background:#2864e8;border-color:#2864e8;color:#fff}
+@media(max-width:420px){.mcq-index-panel{padding:15px 12px}.mcq-index-grid{gap:8px}.mcq-index-number{border-radius:11px;font-size:15px}}
+
 /* Unified MCQ utility bar */
 .mcq-utility-bar{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:7px;padding:8px 2px 10px;margin:0 0 10px;background:var(--surface);border-bottom:1px solid var(--border)}
 .mcq-utility-actions{display:flex;align-items:center;gap:6px;min-width:0}
@@ -756,7 +771,14 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const previous=el("button","secondary","← Previous");
  const next=el("button","primary","Next →");
  nav.append(previous,next);
- shell.append(toolbar,heading,top,count,difficulty,progress,position,questionText,choicesBox,feedbackBox,explanationBox,status,nav);
+ const indexPanel=el("section","mcq-index-panel");
+ const indexHeading=el("div","mcq-index-heading");
+ const indexTitleWrap=el("div","");
+ indexTitleWrap.append(el("div","","☷ Chapter Index"),el("div","mcq-index-subtitle","Jump directly to any question"));
+ indexHeading.append(indexTitleWrap);
+ const indexGrid=el("div","mcq-index-grid");indexGrid.setAttribute("aria-label","Chapter question index");
+ indexPanel.append(indexHeading,indexGrid);
+ shell.append(toolbar,heading,top,count,difficulty,progress,position,questionText,choicesBox,feedbackBox,explanationBox,status,nav,indexPanel);
  content.append(shell);
  const pkg=await getOfflinePackage();
  let emqCount=0;if(pkg){emqCount=(pkg.emq_sets||[]).filter(x=>x.chapter_id===chapterId).length}else if(navigator.onLine){const emqRes=await db.from("emq_sets").select("id",{count:"exact",head:true}).eq("chapter_id",chapterId).eq("is_published",true);emqCount=emqRes.error?0:emqRes.count||0}
@@ -778,6 +800,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  async function renderQuestion(){
   const q=questions[index];
   currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};refreshBookmarkButton();
+  renderQuestionIndex();
   count.textContent="Question "+(index+1)+" of "+questions.length;
   positionLabel.textContent="QUESTION "+(index+1)+" OF "+questions.length;
   const completionPercent=Math.round((index+1)/questions.length*100);
@@ -867,6 +890,18 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
    message(status,"Your answer has been checked and counted once toward today's target.");
   };
  }
+ async function renderQuestionIndex(){
+  indexGrid.replaceChildren();
+  questions.forEach((item,i)=>{
+   const button=el("button","mcq-index-number",String(i+1));button.type="button";
+   const record=activityByQuestion.get(item.id);
+   if(record){button.classList.add(record.is_correct?"correct":"incorrect");button.title="Question "+(i+1)+" · "+(record.is_correct?"Correct":"Incorrect")}
+   else button.title="Question "+(i+1)+" · Not answered";
+   if(i===index){button.classList.add("current");button.setAttribute("aria-current","step")}
+   button.onclick=async()=>{if(i===index)return;index=i;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})};
+   indexGrid.append(button);
+  });
+ }
  async function showFeedback(questionId,answer){
   const matching=questions[index].question_type==="matching";
   const multi=questions[index].question_type==="multiple_select";
@@ -875,6 +910,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   const resultBox=el("div","mcq-feedback "+(row.is_correct?"correct":"incorrect"),row.is_correct?"Correct ✓":"Incorrect ✗");
   resultBox.style.background=row.is_correct?"#e8f7ee":"#fff1f0";
   feedbackBox.append(resultBox);
+  renderQuestionIndex();
   if(matching){
    const config=questions[index].matching_config||{items:[],options:[]};
    const correct=row.correct_payload||{};
