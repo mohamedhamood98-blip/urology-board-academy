@@ -870,5 +870,33 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
 }
 </script>
 
+
+<script>
+(function(){
+  function installAppBack(){
+    if(history.state && history.state.urologyAppBack) return;
+    history.pushState({urologyAppBack:true},"",location.href);
+  }
+  function goOneStepBack(){
+    const menu=document.getElementById("appMenu");
+    if(menu?.classList.contains("open")){
+      if(typeof closeAppMenu==="function") closeAppMenu();
+      return;
+    }
+    const back=document.querySelector("#content .view-back");
+    if(back){back.click();return;}
+    const content=document.getElementById("content");
+    const fallback=content && Array.from(content.querySelectorAll("button")).find(b=>/^(Back|Home|Exit exam)\b/i.test((b.textContent||"").trim()));
+    if(fallback){fallback.click();return;}
+    if(typeof showHomeDashboard==="function" && content && content.children.length) showHomeDashboard();
+  }
+  window.addEventListener("popstate",function(){
+    goOneStepBack();
+    installAppBack();
+  });
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",installAppBack,{once:true});
+  else installAppBack();
+})();
+</script>
 </body>
 </html
