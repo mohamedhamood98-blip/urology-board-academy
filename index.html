@@ -313,7 +313,7 @@ function showSettings(){
 }
 async function showHomeDashboard(){
  setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
- content.replaceChildren();
+ content.dataset.view="home";content.replaceChildren();
  const root=el("div","","");root.id="homeDashboard";
  const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
  const sourcePicker=el("section","source-picker");
@@ -330,7 +330,7 @@ async function showHomeDashboard(){
   const arrow=el("span","source-arrow","→");arrow.setAttribute("aria-hidden","true");
   tile.append(name,hint,arrow);
   tile.setAttribute("aria-label","Open chapters for "+book.title);
-  tile.onclick=()=>loadChapters(book.id,book.title);
+  tile.onclick=()=>{chapterListBack=showHomeDashboard;loadChapters(book.id,book.title)};
   sourceGrid.append(tile);
  });
  sourcePicker.append(sourceGrid);root.append(sourcePicker);
@@ -424,7 +424,7 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
+async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.dataset.view="library";content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
  const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
@@ -494,7 +494,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
 }
 let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
- activeBookId=bookId;content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
+ activeBookId=bookId;content.dataset.view="book-chapters";content.replaceChildren();addViewBack(content,()=>chapterListBack(),"Back");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  let data=null,error=null;const pkg=await getOfflinePackage();
  if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
  else if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
@@ -503,7 +503,7 @@ async function loadChapters(bookId,title){
  const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
- const back=el("button","secondary","Back to Home");back.onclick=showHomeDashboard;content.append(back);
+ const back=el("button","secondary","Back");back.onclick=()=>chapterListBack();content.append(back);
 }
 
 function baghdadDate(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
@@ -635,7 +635,7 @@ async function showStudyDashboard(){
 }
 async function showQuestionBank(){
  setWelcomeVisible(false);hideCurrentBookmark();enterStudyArea();
- content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Question Bank"),el("p","muted","Select a chapter. Your completion percentage is shown beside each chapter."));
+ content.dataset.view="question-bank";content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Question Bank"),el("p","muted","Select a chapter. Your completion percentage is shown beside each chapter."));
  const savedBtn=el("button","secondary","☆ Bookmarked questions ("+getBookmarks().length+")");savedBtn.onclick=showBookmarkedQuestions;content.append(savedBtn);
  const {data,error}=await db.from("chapters").select("id,chapter_number,title,part_number,part_title").eq("is_published",true).order("sort_order");
  if(error){content.append(el("p","",error.message));return}
@@ -650,7 +650,7 @@ async function showQuestionBank(){
 }
 async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  setWelcomeVisible(false);enterStudyArea();activeChapterId=chapterId;document.body.classList.add("mcq-focus-mode");
- content.replaceChildren();addViewBack(content,()=>{document.body.classList.remove("mcq-focus-mode");hideCurrentBookmark();showQuestionBank()},"Question Bank");
+ content.dataset.view="mcq";content.replaceChildren();addViewBack(content,()=>{document.body.classList.remove("mcq-focus-mode");hideCurrentBookmark();showQuestionBank()},"Question Bank");
  const shell=el("div","mcq-shell");
  const heading=el("h2","",title+" — MCQs");
  let savedFontSize=20;try{savedFontSize=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
@@ -892,7 +892,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
       const mcqBack=content?.querySelector(".mcq-shell")?.previousElementSibling?.querySelector(".view-back");
       const back=mcqBack||content?.querySelector(".view-back");
       if(back)action=()=>back.click();
-    }else if(content?.querySelector(".chapter-list")){
+    }else if(content?.dataset.view==="book-chapters"){
       action=()=>{if(typeof chapterListBack==="function")chapterListBack();else showHomeDashboard()};
     }else{
       const back=content?.querySelector(".view-back");
