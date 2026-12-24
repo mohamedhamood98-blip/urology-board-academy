@@ -424,7 +424,7 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>loadChapters(b.id,b.title);box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
+async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
  const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
@@ -492,6 +492,7 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
  search.addEventListener("input",render);render();
  return {search,count,list};
 }
+let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
  activeBookId=bookId;content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  let data=null,error=null;const pkg=await getOfflinePackage();
@@ -882,35 +883,32 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   }
   function routeBack(){
     if(routing)return;
-    routing=true;
-    // Re-arm synchronously: Android may deliver the next Back press immediately.
-    armBack();
-    try{
-      const menu=document.getElementById("appMenu");
-      if(menu?.classList.contains("open")){
-        if(typeof closeAppMenu==="function")closeAppMenu();
-        return;
-      }
-      const content=document.getElementById("content");
+    const menu=document.getElementById("appMenu");
+    const content=document.getElementById("content");
+    let action=null;
+    if(menu?.classList.contains("open")){
+      action=()=>closeAppMenu();
+    }else if(document.body.classList.contains("mcq-focus-mode")){
+      const mcqBack=content?.querySelector(".mcq-shell")?.previousElementSibling?.querySelector(".view-back");
+      const back=mcqBack||content?.querySelector(".view-back");
+      if(back)action=()=>back.click();
+    }else if(content?.querySelector(".chapter-list")){
+      action=()=>{if(typeof chapterListBack==="function")chapterListBack();else showHomeDashboard()};
+    }else{
       const back=content?.querySelector(".view-back");
-      if(back){
-        back.click();
-        return;
+      if(back)action=()=>back.click();
+      else{
+        const fallback=content&&Array.from(content.querySelectorAll("button")).find(button=>/^(Back|Home|Exit exam)\\b/i.test((button.textContent||"").trim()));
+        if(fallback)action=()=>fallback.click();
       }
-      const fallback=content&&Array.from(content.querySelectorAll("button")).find(button=>/^(Back|Home|Exit exam)\\b/i.test((button.textContent||"").trim()));
-      if(fallback){
-        fallback.click();
-        return;
-      }
-      if(content&&content.children.length&&typeof showHomeDashboard==="function"){
-        showHomeDashboard();
-      }
-    }finally{
-      routing=false;
     }
+    // At the root screen, do not add another history entry: let Android close/navigate away.
+    if(!action)return;
+    routing=true;
+    armBack();
+    try{action()}finally{routing=false}
   }
   window.addEventListener("popstate",routeBack);
-  window.addEventListener("pageshow",armBack);
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",armBack,{once:true});
   else armBack();
 })();
