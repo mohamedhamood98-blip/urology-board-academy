@@ -5,6 +5,13 @@ plugins {
 android {
     namespace = "com.urologyboard.academy"
     compileSdk = 35
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
     defaultConfig {
         applicationId = "com.urologyboard.academy"
         minSdk = 23
