@@ -847,8 +847,56 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   }
  }
  previous.onclick=async()=>{if(index>0){index--;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}};
- next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{message(status,"You have reached the end of this chapter.");next.disabled=true}};
+ next.onclick=async()=>{if(index<questions.length-1){index++;await renderQuestion();window.scrollTo({top:0,behavior:"smooth"})}else{await loadChapterReview(chapterId,title)}};
  await renderQuestion();
+}
+
+
+async function loadChapterReview(chapterId,title){
+ setWelcomeVisible(false);enterStudyArea();activeChapterId=chapterId;hideCurrentBookmark();
+ content.dataset.view="chapter-review";content.replaceChildren();
+ addViewBack(content,()=>loadChapterQuestions(chapterId,title),"Back to MCQs");
+ const shell=el("div","mcq-shell");content.append(shell);
+ shell.append(el("h2","",title+" — Chapter Review"),el("p","muted","Key review points · Complete this section after finishing the chapter MCQs."));
+ const status=el("p","status","Loading chapter review...");shell.append(status);
+ if(!navigator.onLine){message(status,"Chapter Review is not included in the downloaded offline library yet. Reconnect to view it.",true);return}
+ const {data:points,error}=await db.from("chapter_review_points").select("id,point_number,review_text").eq("chapter_id",chapterId).eq("is_published",true).order("point_number");
+ if(error){message(status,"Could not load Chapter Review: "+error.message,true);return}
+ if(!points?.length){message(status,"Chapter Review points have not been added to this chapter yet.");shell.append(el("p","muted","This section will appear here once the source review points have been entered and verified."));return}
+ let progress=[];
+ if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
+ if(studentUser){
+  const {data,error:progressError}=await db.from("chapter_review_progress").select("review_point_id,is_completed").eq("user_id",studentUser.id).in("review_point_id",points.map(p=>p.id));
+  if(progressError){message(status,"Review loaded, but progress could not be retrieved: "+progressError.message,true)}
+  progress=data||[];
+ }
+ const completed=new Set(progress.filter(p=>p.is_completed).map(p=>p.review_point_id));
+ status.remove();
+ const summary=el("p","count-label",completed.size+" of "+points.length+" review points completed");
+ const bar=el("div","mcq-progress");const fill=el("span","");fill.style.width=(completed.size/points.length*100)+"%";bar.append(fill);
+ shell.append(summary,bar);
+ points.forEach(point=>{
+  const row=el("label","mcq-option");
+  const check=el("input");check.type="checkbox";check.checked=completed.has(point.id);
+  const number=el("span","mcq-choice-letter",String(point.point_number)+".");
+  const text=el("span","mcq-choice-text",point.review_text);
+  row.append(check,number,text);shell.append(row);
+  check.onchange=async()=>{
+   if(!studentUser){check.checked=!check.checked;showStudentLogin(()=>loadChapterReview(chapterId,title));return}
+   check.disabled=true;
+   const payload={user_id:studentUser.id,review_point_id:point.id,is_completed:check.checked,updated_at:new Date().toISOString()};
+   const {error:saveError}=await db.from("chapter_review_progress").upsert(payload,{onConflict:"user_id,review_point_id"});
+   check.disabled=false;
+   if(saveError){check.checked=!check.checked;message(status,"Could not save review progress: "+saveError.message,true);return}
+   if(check.checked)completed.add(point.id);else completed.delete(point.id);
+   summary.textContent=completed.size+" of "+points.length+" review points completed";
+   fill.style.width=(completed.size/points.length*100)+"%";
+   status.textContent="Progress saved.";
+  };
+ });
+ const finish=el("button","primary","Finish Chapter Review");
+ finish.onclick=()=>{if(mcqReturnAction)mcqReturnAction();else showQuestionBank()};
+ shell.append(finish);
 }
 
 
