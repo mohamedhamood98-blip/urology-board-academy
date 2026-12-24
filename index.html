@@ -665,7 +665,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
   const matching=questions[index].question_type==="matching";
   const multi=questions[index].question_type==="multiple_select";
   let row;if(!navigator.onLine)row=offlineCheckAnswer(questionId,answer);else{const {data:result,error}=matching?await db.rpc("check_mcq_answer_matching",{p_question_id:questionId,p_response_payload:answer}):multi?await db.rpc("check_mcq_answer_multi",{p_question_id:questionId,p_choice_ids:answer}):await db.rpc("check_mcq_answer",{p_question_id:questionId,p_choice_id:Array.isArray(answer)?answer[0]:answer});row=Array.isArray(result)?result[0]:result}
-  if(error||!row){message(status,"Answer saved, but feedback could not be restored.",true);return}
+  if(!row){message(status,"Answer saved, but feedback could not be restored.",true);return}
   const resultBox=el("div","mcq-feedback "+(row.is_correct?"correct":"incorrect"),row.is_correct?"Correct ✓":"Incorrect ✗");
   resultBox.style.background=row.is_correct?"#e8f7ee":"#fff1f0";
   feedbackBox.append(resultBox);
