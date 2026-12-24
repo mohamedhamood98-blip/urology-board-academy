@@ -746,7 +746,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const toolActions=el("div","mcq-utility-actions");
  const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=returnFromMCQ;
  const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=()=>{toggleCurrentBookmark();const saved=getBookmarks().some(item=>item.questionId===currentBookmark?.questionId);bookmarkTool.textContent=saved?"★":"☆";bookmarkTool.classList.toggle("saved",saved)};
- const scoreTool=el("span","mcq-tool mcq-tool-score","0/"+questions.length);scoreTool.setAttribute("aria-label","Answered questions");
+ const scoreTool=el("span","mcq-tool mcq-tool-score","0");scoreTool.setAttribute("aria-label","Answered questions");
  const reviewTool=el("span","mcq-tool mcq-tool-review","Review");reviewTool.title="MCQ review mode";
  const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");
  searchTool.onclick=()=>{const term=prompt("Search questions in this chapter:");if(!term?.trim())return;const lower=term.trim().toLowerCase();let match=questions.findIndex((item,i)=>i>index&&item.question_text.toLowerCase().includes(lower));if(match<0)match=questions.findIndex(item=>item.question_text.toLowerCase().includes(lower));if(match<0){message(status,"No matching question found in this chapter.");return}index=match;renderQuestion().then(()=>window.scrollTo({top:0,behavior:"smooth"}))};
@@ -759,7 +759,7 @@ async function loadChapterQuestions(chapterId,title,targetQuestionId=null){
  const progressFill=el("span","");
  progress.append(progressFill);
  const position=el("div","mcq-question-position");
- const positionLabel=el("span","","QUESTION 1 OF "+questions.length);
+ const positionLabel=el("span","","QUESTION 1");
  const percentLabel=el("span","muted","0% completed");
  position.append(positionLabel,percentLabel);
  const questionText=el("div","mcq-question","");
