@@ -191,6 +191,7 @@ body.auth-required #content{width:min(100%,560px);margin:auto}
  <button type="button" onclick="menuAction(testConnection)">Test Database Connection</button>
   <button class="secondary" type="button" onclick="menuAction(downloadOfflineLibrary)">Download all books for Offline</button>
   <p id="offlineStatus" class="muted" role="status" aria-live="polite" style="padding:10px;background:var(--surface);border-radius:8px;font-size:13px;white-space:normal">Checking offline library...</p>
+ <button class="secondary" id="installAppMenuItem" type="button" onclick="menuAction(showInstallGuide)">Install this app</button>
  <button class="secondary" type="button" onclick="menuAction(showLibrary)">Medical Library</button>
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
@@ -312,11 +313,53 @@ function showSettings(){
  const note=el("p","muted","The setting is saved automatically whenever you move the slider.");
  panel.append(note);content.append(panel);
 }
+let deferredInstallPrompt=null;
+window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();deferredInstallPrompt=event;});
+window.addEventListener("appinstalled",()=>{deferredInstallPrompt=null;});
+function showInstallGuide(){
+ setWelcomeVisible(false);leaveStudyArea();content.dataset.view="install-guide";content.replaceChildren();
+ addViewBack(content,showHomeDashboard,"Home");
+ const panel=el("section","install-guide");
+ panel.append(el("h2","","Install Urology Board Academy"),el("p","muted","Add the academy to your phone's home screen so it opens like an app."));
+ const status=el("p","status","");
+ const installButton=el("button","","Install app");
+ installButton.id="installAppButton";
+ installButton.onclick=async()=>{
+  if(deferredInstallPrompt){
+   deferredInstallPrompt.prompt();
+   const choice=await deferredInstallPrompt.userChoice;
+   status.textContent=choice?.outcome==="accepted"?"Installation accepted. Follow the phone's confirmation steps.":"Installation was not completed. You can use the manual steps below.";
+   deferredInstallPrompt=null;
+  }else{
+   status.textContent="Automatic installation is not available in this browser. Follow the steps for your device below.";
+  }
+ };
+ panel.append(installButton,status);
+ const ua=navigator.userAgent||"";
+ const isIOS=/iPhone|iPad|iPod/i.test(ua)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+ const isAndroid=/Android/i.test(ua);
+ const platform=el("div","item");
+ if(isIOS){
+  platform.append(el("h3","","iPhone / iPad (Safari)"),el("p","","1. Open this page in Safari. 2. Tap the Share button. 3. Choose “Add to Home Screen”. 4. Tap “Add”."));
+ }else if(isAndroid){
+  platform.append(el("h3","","Android (Chrome)"),el("p","","1. Open this page in Chrome. 2. Tap the three-dot menu. 3. Choose “Install app” or “Add to Home screen”. 4. Confirm installation."));
+ }else{
+  platform.append(el("h3","","Android"),el("p","","Open this page in Chrome, tap the three-dot menu, then choose “Install app” or “Add to Home screen”."));
+  platform.append(el("h3","","iPhone / iPad"),el("p","","Open this page in Safari, tap Share, choose “Add to Home Screen”, then tap “Add”."));
+ }
+ panel.append(platform);
+ const note=el("p","muted","This is an installable web app (PWA), not an APK or an App Store download. Internet access may be needed for sign-in and online content.");
+ panel.append(note);
+ const link=el("button","secondary","Copy app link");
+ link.onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);status.textContent="App link copied."}catch(e){status.textContent="Copy unavailable. Share this page's address from your browser."}};
+ panel.append(link);content.append(panel);
+}
 async function showHomeDashboard(){
  setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
  content.dataset.view="home";content.replaceChildren();
  const root=el("div","","");root.id="homeDashboard";
  const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
+ const installCard=el("section","dashboard-tile");installCard.id="installGuideHomeCard";installCard.append(el("h3","","Install on your phone"),el("p","muted","Add Urology Board Academy to your home screen on Android or iPhone."));const installOpen=el("button","","Installation instructions");installOpen.onclick=showInstallGuide;installCard.append(installOpen);root.append(installCard);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Choose your study source"),el("p","muted","Select a book or question source to open its chapters."));
  const sourceGrid=el("div","source-picker-grid");
