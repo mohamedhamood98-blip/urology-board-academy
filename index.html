@@ -553,15 +553,12 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 function showStudentLogin(afterLogin){
  content.replaceChildren();
  const card=el("section","student-auth-card");
- card.append(el("h2","","Urology Board Academy"),el("p","muted","Create a student account or sign in to continue. An account is required to access the library."));
- const identifier=el("input");identifier.type="text";identifier.placeholder="Email address or phone (+9647...)";identifier.autocomplete="username";identifier.setAttribute("aria-label","Email address or phone number");
+ card.append(el("h2","","Urology Board Academy"),el("p","muted","Create a student account or sign in with your Gmail address to continue. An account is required to access the library."));
+ const identifier=el("input");identifier.type="email";identifier.placeholder="Gmail address";identifier.autocomplete="username";identifier.setAttribute("aria-label","Gmail address");
  const pass=el("input");pass.type="password";pass.placeholder="Password (at least 8 characters)";pass.autocomplete="current-password";pass.setAttribute("aria-label","Password");
- const otp=el("input");otp.type="text";otp.inputMode="numeric";otp.autocomplete="one-time-code";otp.maxLength=6;otp.placeholder="6-digit SMS verification code";otp.style.display="none";otp.setAttribute("aria-label","SMS verification code");
  const status=el("p","status","");
  const signIn=el("button","","Sign in");
  const signUp=el("button","secondary","Create student account");
- const verify=el("button","primary","Verify phone number");verify.style.display="none";
- let pendingPhone="";
  const finish=async(user)=>{
   studentUser=user||null;
   document.body.classList.remove("auth-required");
@@ -569,61 +566,29 @@ function showStudentLogin(afterLogin){
   else if(autoStudyMode){await startStudyTracking();showQuestionBank()}
   else showLibrary();
  };
- const normalizePhone=(value)=>{
-  let p=value.replace(/[\s()\-]/g,"");
-  if(/^07\d{9}$/.test(p))p="+964"+p.slice(1);
-  return p;
- };
  signIn.onclick=async()=>{
-  const value=identifier.value.trim(),password=pass.value;
-  if(!value||!password){message(status,"Enter your email or phone number and password.",true);return}
+  const email=identifier.value.trim(),password=pass.value;
+  if(!email||!password){message(status,"Enter your Gmail address and password.",true);return}
+  if(!/^[^\s@]+@gmail\.com$/i.test(email)){message(status,"Please use a valid Gmail address ending in @gmail.com.",true);return}
   message(status,"Signing in...");signIn.disabled=true;
-  const credentials=value.includes("@")?{email:value,password}:{phone:normalizePhone(value),password};
-  const {data,error}=await db.auth.signInWithPassword(credentials);
+  const {data,error}=await db.auth.signInWithPassword({email,password});
   signIn.disabled=false;
   if(error){message(status,error.message,true);return}
   await finish(data.user);
  };
  signUp.onclick=async()=>{
-  const value=identifier.value.trim(),password=pass.value;
-  if(!value||!password){message(status,"Enter your email or phone number and password.",true);return}
+  const email=identifier.value.trim(),password=pass.value;
+  if(!email||!password){message(status,"Enter your Gmail address and password.",true);return}
+  if(!/^[^\s@]+@gmail\.com$/i.test(email)){message(status,"Please use a valid Gmail address ending in @gmail.com.",true);return}
   if(password.length<8){message(status,"Use a password with at least 8 characters.",true);return}
   signUp.disabled=true;message(status,"Creating student account...");
-  let result;
-  if(value.includes("@"))result=await db.auth.signUp({email:value,password});
-  else{
-   const phone=normalizePhone(value);
-   if(!/^\+[1-9]\d{7,14}$/.test(phone)){signUp.disabled=false;message(status,"Enter an international phone number, e.g. +9647XXXXXXXXX. Iraqi numbers beginning with 07 are also accepted.",true);return}
-   pendingPhone=phone;
-   result=await db.auth.signUp({phone,password,options:{channel:"sms"}});
-  }
+  const {data,error}=await db.auth.signUp({email,password});
   signUp.disabled=false;
-  const {data,error}=result;
-  if(error){
-   const phoneMode=!value.includes("@");
-   message(status,phoneMode?"Phone registration could not be completed. Confirm that Phone authentication and an SMS provider (such as Twilio or Vonage) are enabled in Supabase. Details: "+error.message:error.message,true);
-   return;
-  }
-  if(!value.includes("@")){
-   if(data.session&&data.user?.phone_confirmed_at){message(status,"Phone number confirmed. Account created.");await finish(data.user);return}
-   otp.style.display="";verify.style.display="";
-   identifier.disabled=true;pass.disabled=true;signIn.style.display="none";signUp.style.display="none";
-   message(status,"A verification code was requested for "+pendingPhone+". Enter the 6-digit SMS code to activate your account.");
-   return;
-  }
-  if(data.session&&data.user){message(status,"Student account created.");await finish(data.user)}
-  else message(status,"Account created. Check your email to confirm it, then sign in.");
- };
- verify.onclick=async()=>{
-  const token=otp.value.trim();
-  if(!pendingPhone||!/^\d{6}$/.test(token)){message(status,"Enter the 6-digit code sent to your phone.",true);return}
-  verify.disabled=true;message(status,"Verifying phone number...");
-  const {data,error}=await db.auth.verifyOtp({phone:pendingPhone,token,type:"sms"});
-  verify.disabled=false;
   if(error){message(status,error.message,true);return}
-  await finish(data.user);
+  if(data.session&&data.user){message(status,"Student account created.");await finish(data.user)}
+  else message(status,"Account created. Check your Gmail inbox for the confirmation link, then sign in.");
  };
- card.append(identifier,pass,signIn,signUp,otp,verify,status,el("p","muted","Each registration receives standard Student access. Administrator access is never granted through public registration."));
+ card.append(identifier,pass,signIn,signUp,status,el("p","muted","Each registration receives standard Student access. Administrator access is never granted through public registration."));
  content.append(card);
 }
 async function bootAuthentication(){
