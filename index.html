@@ -1049,6 +1049,40 @@ async function showAdmin(){
  };
  aua25ImagesPanel.append(aua25ImagesFile,aua25ImagesPreview,aua25ImagesRun,aua25ImagesResult);content.append(aua25ImagesPanel);
 
+
+ // Private source-PDF uploader for guideline and reference documents.
+ const sourcePdfPanel=el("section","item");
+ sourcePdfPanel.append(el("h3","","Upload source PDF"),el("p","muted","Upload a guideline or reference PDF to the private academy-resources storage bucket. The file is not published publicly."));
+ const sourcePdfTitle=el("input");sourcePdfTitle.type="text";sourcePdfTitle.placeholder="Document title (e.g. AUA 2023 guideline)";sourcePdfTitle.maxLength=120;
+ const sourcePdfFile=el("input");sourcePdfFile.type="file";sourcePdfFile.accept=".pdf,application/pdf";
+ const sourcePdfPreview=el("p","muted","No PDF selected.");const sourcePdfRun=el("button","","Upload private PDF");sourcePdfRun.disabled=true;
+ const sourcePdfResult=el("div","status","");
+ sourcePdfFile.onchange=()=>{const f=sourcePdfFile.files?.[0];sourcePdfRun.disabled=!f;sourcePdfPreview.textContent=f?f.name+" — "+(f.size/1048576).toFixed(1)+" MB":"No PDF selected.";sourcePdfResult.replaceChildren();};
+ sourcePdfRun.onclick=async()=>{
+  const selected=sourcePdfFile.files?.[0];if(!selected)return;sourcePdfRun.disabled=true;
+  try{
+   const title=(sourcePdfTitle.value||selected.name.replace(/\.pdf$/i,"")).trim();
+   if(!title)throw new Error("Enter a document title.");
+   if(!/\.pdf$/i.test(selected.name)||selected.type&&selected.type!=="application/pdf")throw new Error("Select a valid PDF file.");
+   if(selected.size<1||selected.size>100*1024*1024)throw new Error("PDF must be between 1 byte and 100 MB.");
+   const safeName=selected.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(-120)||"source.pdf";
+   const storagePath="source-pdfs/"+Date.now()+"_"+safeName;
+   message(sourcePdfResult,"Uploading "+selected.name+" to private storage...");
+   const {error:uploadError}=await db.storage.from("academy-resources").upload(storagePath,selected,{contentType:"application/pdf",upsert:false});
+   if(uploadError)throw new Error("Upload failed: "+uploadError.message);
+   const {data:stored,error:verifyError}=await db.storage.from("academy-resources").createSignedUrl(storagePath,3600);
+   if(verifyError||!stored?.signedUrl)throw new Error("The file was uploaded, but private-storage verification failed: "+(verifyError?.message||"No secure URL returned."));
+   sourcePdfResult.replaceChildren();
+   const success=el("p","status","Upload and private-storage verification completed.");
+   const detail=el("p","muted",title+" — "+storagePath);
+   const link=el("a","","Open secure PDF (expires in 1 hour)");link.href=stored.signedUrl;link.target="_blank";link.rel="noopener noreferrer";
+   sourcePdfResult.append(success,detail,link);
+   sourcePdfPreview.textContent="Uploaded: "+selected.name;
+  }catch(e){message(sourcePdfResult,"PDF upload stopped: "+(e.message||String(e)),true)}
+  sourcePdfRun.disabled=false;
+ };
+ sourcePdfPanel.append(sourcePdfTitle,sourcePdfFile,sourcePdfPreview,sourcePdfRun,sourcePdfResult);content.append(sourcePdfPanel);
+
  const signout=el("button","secondary","Sign out");signout.onclick=async()=>{await db.auth.signOut();adminUser=null;showHomeDashboard()};content.append(signout);
 }
 
