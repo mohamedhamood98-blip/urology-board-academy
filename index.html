@@ -501,7 +501,46 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
-async function showLibrary(){setWelcomeVisible(false);leaveStudyArea();content.dataset.view="library";content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Medical Library"),el("p","muted","Published books and chapters."));const pkg=await getOfflinePackage();let data=pkg?.books,error=null;if(!data?.length&&navigator.onLine){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}if(error){content.append(el("p","",error.message));return}if(!data?.length){content.append(el("p","muted",navigator.onLine?"No published books available yet.":"No offline library is saved on this device."));return}data.forEach(b=>{const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)})}
+async function openPdfResource(resource,status){
+ const popup=window.open("about:blank","_blank");
+ if(!popup){message(status,"Your browser blocked the PDF window. Allow pop-ups for this site and try again.",true);return}
+ popup.document.title=resource.title||"PDF resource";
+ message(status,"Creating a secure PDF link...");
+ try{
+  const {data,error}=await db.storage.from("academy-resources").createSignedUrl(resource.file_url,600);
+  if(error||!data?.signedUrl)throw error||new Error("Could not create a secure PDF link.");
+  popup.location.href=data.signedUrl;
+  message(status,"PDF opened. The secure link expires in 10 minutes.");
+ }catch(e){popup.close();message(status,"Could not open PDF: "+(e.message||String(e)),true)}
+}
+function renderPdfResourceCard(resource){
+ const card=el("div","item library-book-card");
+ card.append(el("h3","",resource.title),el("p","muted","PDF document · Secure private storage"));
+ const status=el("p","status","");
+ const open=el("button","","Open PDF");
+ open.type="button";open.onclick=()=>openPdfResource(resource,status);
+ card.append(open,status);return card;
+}
+async function showLibrary(){
+ setWelcomeVisible(false);leaveStudyArea();content.dataset.view="library";content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");
+ content.append(el("h2","","Medical Library"),el("p","muted","Published books, chapters, and PDF resources."));
+ const pkg=await getOfflinePackage();let data=pkg?.books,error=null,resources=[];
+ if(navigator.onLine){
+  if(!data?.length){const res=await db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title");data=res.data;error=res.error}
+  if(!error){const rr=await db.from("resources").select("id,title,resource_type,file_url").is("chapter_id",null).eq("is_published",true).order("created_at",{ascending:false});resources=rr.data||[];if(rr.error)content.append(el("p","status","PDF resources could not be loaded: "+rr.error.message))}
+ }
+ if(error){content.append(el("p","","Books could not be loaded: "+error.message));return}
+ if(resources.length){content.append(el("h3","","PDF Resources"));resources.forEach(r=>content.append(renderPdfResourceCard(r)))}
+ if(!data?.length){if(!resources.length)content.append(el("p","muted",navigator.onLine?"No published books or PDF resources are available yet.":"No offline library is saved on this device."));return}
+ content.append(el("h3","","Books"));
+ data.forEach(b=>{
+  const box=el("div","item library-book-card");box.style.cursor="pointer";box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);
+  const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};
+  box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}}
+  box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));
+  const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);content.append(box)
+ })
+}
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
  const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
@@ -571,6 +610,26 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
 }
 let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
+ activeBookId=bookId;activeBookTitle=title;content.dataset.view="book-chapters";content.replaceChildren();addViewBack(content,()=>chapterListBack(),"Back");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
+ let data=null,error=null;const pkg=await getOfflinePackage();
+ if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
+ else if(navigator.onLine){const res=await db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order");data=res.data;error=res.error;}
+ if(error||!data){content.append(el("p","status",error?.message||"Could not load chapters."));return}
+ if(!data.length){content.append(el("p","muted","No published chapters available yet."));return}
+ if(navigator.onLine){
+  const chapterIds=data.map(c=>c.id);
+  const {data:pdfs,error:pdfError}=await db.from("resources").select("id,title,resource_type,file_url,chapter_id").in("chapter_id",chapterIds).eq("is_published",true).order("created_at",{ascending:false});
+  if(pdfError)content.append(el("p","status","Chapter PDF resources could not be loaded: "+pdfError.message));
+  else if(pdfs?.length){
+   content.append(el("h3","","Chapter PDF Resources"));
+   pdfs.forEach(resource=>content.append(renderPdfResourceCard(resource)));
+  }
+ }
+ const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
+ if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
+ const back=el("button","secondary","Back");back.onclick=()=>chapterListBack();content.append(back);
+}
  activeBookId=bookId;activeBookTitle=title;content.dataset.view="book-chapters";content.replaceChildren();addViewBack(content,()=>chapterListBack(),"Back");content.append(el("h2","",title+" — Chapters"),el("p","muted","Your completion percentage is shown for each chapter."));
  let data=null,error=null;const pkg=await getOfflinePackage();
  if(pkg){data=pkg.chapters.filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}
