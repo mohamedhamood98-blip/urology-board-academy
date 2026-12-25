@@ -896,19 +896,26 @@ async function showAdmin(){
    for(let i=0;i<manifest.length;i++){const item=manifest[i];message(imageResult,"Uploading original images "+(i+1)+" / "+manifest.length+"...");const blob=await zip.file(item.filename).async("blob");const {error:uploadError}=await db.storage.from("academy-resources").upload(item.storage_path,blob,{contentType:"image/png",upsert:true});if(uploadError)throw new Error("Upload failed for "+item.filename+": "+uploadError.message);uploaded++}
    message(imageResult,"Images uploaded. Checking existing question links and image order...");
    const ids=[...new Set(linkRows.map(x=>x.question_id))];const {data:existing,error:existingError}=await db.from("question_images").select("question_id,storage_path,sort_order").in("question_id",ids);if(existingError)throw existingError;
-   const existingPaths=new Set((existing||[]).map(x=>x.question_id+"|"+x.storage_path));
-   const occupied=new Map();const nextOrder=new Map();
-   for(const row of existing||[]){const key=row.question_id; if(!occupied.has(key))occupied.set(key,new Map());occupied.get(key).set(row.sort_order,row.storage_path);nextOrder.set(key,Math.max(nextOrder.get(key)||0,row.sort_order||0));}
-   const missing=[];
-   for(const row of linkRows){
-    if(existingPaths.has(row.question_id+"|"+row.storage_path))continue;
-    const used=occupied.get(row.question_id)||new Map();
-    if(used.has(row.sort_order)&&used.get(row.sort_order)!==row.storage_path){let next=(nextOrder.get(row.question_id)||0)+1;while(used.has(next))next++;row.sort_order=next;}
-    if(!occupied.has(row.question_id))occupied.set(row.question_id,new Map());
-    occupied.get(row.question_id).set(row.sort_order,row.storage_path);nextOrder.set(row.question_id,Math.max(nextOrder.get(row.question_id)||0,row.sort_order));
-    missing.push(row);
+   // Link one image at a time. If another import claims the same (question_id, sort_order)
+   // between our read and insert, re-read the question's links and retry in the next free slot.
+   for(const sourceRow of linkRows){
+    let linked=false,lastError=null;
+    for(let attempt=0;attempt<6&&!linked;attempt++){
+     const {data:current,error:readError}=await db.from("question_images").select("storage_path,sort_order").eq("question_id",sourceRow.question_id);
+     if(readError)throw readError;
+     const samePath=(current||[]).find(x=>x.storage_path===sourceRow.storage_path);
+     if(samePath){linked=true;break;}
+     const usedOrders=new Set((current||[]).map(x=>Number(x.sort_order)));
+     let chosenOrder=Number(sourceRow.sort_order);
+     if(usedOrders.has(chosenOrder)){chosenOrder=1;while(usedOrders.has(chosenOrder))chosenOrder++;}
+     const {error:insertError}=await db.from("question_images").insert({...sourceRow,sort_order:chosenOrder});
+     if(!insertError){linked=true;break;}
+     lastError=insertError;
+     // A unique violation means the slot or path was claimed concurrently; retry after re-reading.
+     if(insertError.code!=="23505")throw new Error("Images uploaded, but database linking failed: "+insertError.message);
+    }
+    if(!linked)throw new Error("Could not link "+sourceRow.storage_path+" after retrying concurrent sort-order conflicts: "+(lastError?.message||"unknown error"));
    }
-   if(missing.length){const {error:linkError}=await db.from("question_images").insert(missing);if(linkError)throw new Error("Images uploaded, but database linking failed: "+linkError.message)}
    const {data:verified,error:verifyError}=await db.from("question_images").select("question_id,storage_path").in("question_id",ids);if(verifyError)throw verifyError;
    const verifiedPaths=new Set((verified||[]).map(x=>x.question_id+"|"+x.storage_path));
    const notLinked=linkRows.filter(x=>!verifiedPaths.has(x.question_id+"|"+x.storage_path));
