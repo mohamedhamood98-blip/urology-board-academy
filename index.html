@@ -746,6 +746,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
   submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
    locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
    if(rpcError||!row){locked=false;submit.disabled=false;message(feedback,rpcError?.message||"Unable to check this answer.",true);feedback.classList.remove("hidden");return}
+   questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.textContent=(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||"")+(row.explanation?"\n\n"+row.explanation:"");feedback.style.whiteSpace="pre-wrap";
    submit.disabled=true;submit.textContent="Submitted";
