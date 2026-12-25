@@ -195,6 +195,21 @@ body.dark .mcq-index-number.current{background:#2864e8;border-color:#2864e8;colo
 .mcq-question-position .muted{font-weight:600}
 .mcq-position-number{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--border);font-weight:850;color:var(--text)}
 .mcq-bottom-count{margin:14px 0 4px;text-align:center;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--muted);font-variant-numeric:tabular-nums}
+.mcq-index-panel{margin:22px 0 18px;padding:18px 16px 16px;border:1px solid var(--border);border-radius:18px;background:var(--card);box-shadow:0 2px 8px rgba(20,35,50,.06)}
+.mcq-index-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;font-size:16px;font-weight:850;color:var(--text)}
+.mcq-index-free{font-size:12px;font-weight:750;color:#16835f;background:#e5f6ef;border:1px solid #b7e3d2;border-radius:20px;padding:6px 10px}
+.mcq-index-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;max-height:330px;overflow-y:auto;padding:2px 3px 5px}
+.mcq-index-button{min-width:0;min-height:48px;border:1px solid var(--border);border-radius:13px;background:var(--item);color:var(--text);font-size:15px;font-weight:800;cursor:pointer}
+.mcq-index-button.current{background:#2864e8;border-color:#2864e8;color:#fff;box-shadow:0 0 0 3px rgba(40,100,232,.18)}
+.mcq-index-button.correct{background:#dff5ed;border-color:#9bd8c3;color:#16835f}
+.mcq-index-button.incorrect{background:#fde7eb;border-color:#efb0bd;color:#c52f50}
+.mcq-index-button:focus-visible{outline:3px solid rgba(40,100,232,.35);outline-offset:2px}
+body.dark .mcq-index-panel{background:var(--item)}
+body.dark .mcq-index-free{background:#17392e;color:#a9e4c9;border-color:#285b48}
+body.dark .mcq-index-button.correct{background:#17392e;color:#a9e4c9;border-color:#285b48}
+body.dark .mcq-index-button.incorrect{background:#46232c;color:#ffb9c5;border-color:#78404c}
+@media(max-width:420px){.mcq-index-panel{padding:14px 11px}.mcq-index-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.mcq-index-button{min-height:42px;font-size:14px}}
+
 body.dark .mcq-position-number{background:#202d39;border-color:#354452;color:#dce6f2}
 body.dark .mcq-tool-score{background:#17392e;color:#a9e4c9;border-color:#285b48}
 body.dark .mcq-tool-review{background:#1d3155;color:#c5d8ff;border-color:#344f7c}
@@ -476,6 +491,8 @@ async function loadPartExam(chapters,partTitle){
  const back=el("button","secondary","Exit exam");back.onclick=()=>showHomeDashboard();
  nav.append(submit,next);next.classList.add("hidden");
  root.append(heading,info,progress,qline,options,status,nav,back);content.replaceChildren(root);
+ function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
+
  async function render(){
   locked=false;const q=selected[index];fill.style.width=((index+1)/selected.length*100)+"%";
   info.textContent="Question "+(index+1)+" of "+selected.length+" · "+answered+" answered";
@@ -494,6 +511,7 @@ async function loadPartExam(chapters,partTitle){
    const picked=choices.find(c=>c.id===chosen.value);
    if(row.is_correct)score++;answered++;locked=true;
    answers.push({question:q.question_text,selected:(picked?.choice_label||"")+" "+(picked?.choice_text||""),correct:(row.correct_choice_label||"")+" "+(row.correct_choice_text||""),isCorrect:!!row.is_correct,explanation:row.explanation||q.explanation||""});
+   questionResults[index]=!!row.is_correct;renderIndex();
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    message(status,"Answer recorded. Continue to the next question.");
    submit.classList.add("hidden");next.classList.remove("hidden");
@@ -702,11 +720,11 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  const {data:questions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
  if(error){message(status,error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
- let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;
- const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
- root.replaceChildren(root.firstChild,position,stem,choicesBox,bottomCount,feedback,submit,next);
+ let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;const questionResults=Array(questions.length).fill(null);
+ const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"),el("span","mcq-index-free","Free navigation"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
+ root.replaceChildren(root.firstChild,position,stem,choicesBox,chapterIndex,bottomCount,feedback,submit,next);
  async function render(){
-  locked=false;const q=questions[index];position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;
+  locked=false;const q=questions[index];position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
   stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;next.classList.add("hidden");submit.classList.remove("hidden");
   const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
