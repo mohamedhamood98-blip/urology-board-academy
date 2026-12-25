@@ -886,15 +886,34 @@ async function showAdmin(){
    message(imageResult,"Reading and validating the image ZIP...");
    const zip=await JSZip.loadAsync(selectedFile);const manifestEntry=zip.file("campbell11_manifest.json");if(!manifestEntry)throw new Error("Missing campbell11_manifest.json.");
    const manifest=JSON.parse(await manifestEntry.async("string"));if(!Array.isArray(manifest)||!manifest.length||manifest.length>100)throw new Error("Invalid image manifest.");
-   const paths=new Set();for(const item of manifest){if(!/^[0-9a-f-]{36}$/i.test(item.question_id)||item.storage_bucket!=="academy-resources"||!item.storage_path.startsWith("campbell11/")||!item.filename.startsWith("images/")||!zip.file(item.filename)||paths.has(item.storage_path))throw new Error("Manifest validation failed for "+(item.filename||"an image"));paths.add(item.storage_path)}
-   let uploaded=0;const linkRows=[];
-   for(let i=0;i<manifest.length;i++){const item=manifest[i];message(imageResult,"Uploading original images "+(i+1)+" / "+manifest.length+"...");const blob=await zip.file(item.filename).async("blob");const {error:uploadError}=await db.storage.from("academy-resources").upload(item.storage_path,blob,{contentType:"image/png",upsert:true});if(uploadError)throw new Error("Upload failed for "+item.filename+": "+uploadError.message);uploaded++;linkRows.push({question_id:item.question_id,storage_bucket:"academy-resources",storage_path:item.storage_path,sort_order:item.sort_order||1,source_page:item.source_page||null})}
-   message(imageResult,"Images uploaded. Checking existing question links...");
-   const ids=[...new Set(linkRows.map(x=>x.question_id))];const {data:existing,error:existingError}=await db.from("question_images").select("question_id,storage_path").in("question_id",ids);if(existingError)throw existingError;
-   const existingKeys=new Set((existing||[]).map(x=>x.question_id+"|"+x.storage_path));const missing=linkRows.filter(x=>!existingKeys.has(x.question_id+"|"+x.storage_path));
+   const paths=new Set(),slots=new Set(),linkRows=[];
+   for(const item of manifest){
+    if(!/^[0-9a-f-]{36}$/i.test(item.question_id)||item.storage_bucket!=="academy-resources"||typeof item.storage_path!=="string"||!item.storage_path.startsWith("campbell11/")||typeof item.filename!=="string"||!item.filename.startsWith("images/")||!zip.file(item.filename)||!Number.isInteger(item.sort_order)||item.sort_order<1||paths.has(item.storage_path))throw new Error("Manifest validation failed (including missing/invalid sort_order) for "+(item.filename||"an image"));
+    const slot=item.question_id+"|"+item.sort_order;if(slots.has(slot))throw new Error("Duplicate sort_order "+item.sort_order+" for question "+item.question_id+" in manifest.");
+    paths.add(item.storage_path);slots.add(slot);linkRows.push({question_id:item.question_id,storage_bucket:"academy-resources",storage_path:item.storage_path,sort_order:item.sort_order,source_page:item.source_page||null});
+   }
+   let uploaded=0;
+   for(let i=0;i<manifest.length;i++){const item=manifest[i];message(imageResult,"Uploading original images "+(i+1)+" / "+manifest.length+"...");const blob=await zip.file(item.filename).async("blob");const {error:uploadError}=await db.storage.from("academy-resources").upload(item.storage_path,blob,{contentType:"image/png",upsert:true});if(uploadError)throw new Error("Upload failed for "+item.filename+": "+uploadError.message);uploaded++}
+   message(imageResult,"Images uploaded. Checking existing question links and image order...");
+   const ids=[...new Set(linkRows.map(x=>x.question_id))];const {data:existing,error:existingError}=await db.from("question_images").select("question_id,storage_path,sort_order").in("question_id",ids);if(existingError)throw existingError;
+   const existingPaths=new Set((existing||[]).map(x=>x.question_id+"|"+x.storage_path));
+   const occupied=new Map();const nextOrder=new Map();
+   for(const row of existing||[]){const key=row.question_id; if(!occupied.has(key))occupied.set(key,new Map());occupied.get(key).set(row.sort_order,row.storage_path);nextOrder.set(key,Math.max(nextOrder.get(key)||0,row.sort_order||0));}
+   const missing=[];
+   for(const row of linkRows){
+    if(existingPaths.has(row.question_id+"|"+row.storage_path))continue;
+    const used=occupied.get(row.question_id)||new Map();
+    if(used.has(row.sort_order)&&used.get(row.sort_order)!==row.storage_path){let next=(nextOrder.get(row.question_id)||0)+1;while(used.has(next))next++;row.sort_order=next;}
+    if(!occupied.has(row.question_id))occupied.set(row.question_id,new Map());
+    occupied.get(row.question_id).set(row.sort_order,row.storage_path);nextOrder.set(row.question_id,Math.max(nextOrder.get(row.question_id)||0,row.sort_order));
+    missing.push(row);
+   }
    if(missing.length){const {error:linkError}=await db.from("question_images").insert(missing);if(linkError)throw new Error("Images uploaded, but database linking failed: "+linkError.message)}
-   const {error:verifyError}=await db.from("question_images").select("id",{count:"exact",head:true}).in("question_id",ids);if(verifyError)throw verifyError;
-   message(imageResult,"Completed: "+uploaded+" original images uploaded; "+missing.length+" new links added; "+(linkRows.length-missing.length)+" existing links retained. Verified image links for "+ids.length+" questions.");
+   const {data:verified,error:verifyError}=await db.from("question_images").select("question_id,storage_path").in("question_id",ids);if(verifyError)throw verifyError;
+   const verifiedPaths=new Set((verified||[]).map(x=>x.question_id+"|"+x.storage_path));
+   const notLinked=linkRows.filter(x=>!verifiedPaths.has(x.question_id+"|"+x.storage_path));
+   if(notLinked.length)throw new Error("Import verification failed: "+notLinked.length+" image link(s) are missing.");
+   message(imageResult,"Completed: "+uploaded+" original images uploaded; "+missing.length+" new links added; "+(linkRows.length-missing.length)+" existing links retained. Verified every image link for "+ids.length+" questions.");
   }catch(e){message(imageResult,"Import stopped: "+(e.message||String(e)),true)}
   imageRun.disabled=false;
  };
