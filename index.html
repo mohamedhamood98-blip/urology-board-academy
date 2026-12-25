@@ -556,16 +556,35 @@ async function showLibrary(){
 }
 async function loadTopicProgress(chapters){
  const chapterIds=chapters.map(c=>c.id),progress=new Map();let questions=[],user=studentUser,answered=new Set();
- const cachedPackage=await getOfflinePackage();if(cachedPackage){questions=cachedPackage.questions.filter(q=>chapterIds.includes(q.chapter_id));const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id))}
- else if(!navigator.onLine){return {error:{message:"Offline library is not downloaded."},progress,tracking:false}}
- else{
-  for(let start=0;;start+=1000){const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);if(error)return {error,progress,tracking:false};const page=data||[];questions.push(...page);if(page.length<1000)break}
+ if(!navigator.onLine){
+  const cachedPackage=await getOfflinePackage();
+  if(!cachedPackage)return {error:{message:"Offline library is not downloaded."},progress,tracking:false};
+  questions=(cachedPackage.questions||[]).filter(q=>chapterIds.includes(q.chapter_id));
+  const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id));
+ }else{
+  for(let start=0;;start+=1000){
+   const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);
+   if(error)return {error,progress,tracking:false};
+   const page=data||[];questions.push(...page);if(page.length<1000)break;
+  }
   if(!user){const {data}=await db.auth.getUser();user=data?.user||null;studentUser=user}
-  if(user){for(let start=0;;start+=1000){const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).order("answered_at",{ascending:true}).range(start,start+999);if(error)return {error,progress,tracking:false};const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break}}
+  if(user){
+   for(let start=0;;start+=1000){
+    const {data,error}=await db.from("daily_question_activity").select("question_id").eq("user_id",user.id).order("answered_at",{ascending:true}).range(start,start+999);
+    if(error)return {error,progress,tracking:false};
+    const page=data||[];page.forEach(x=>answered.add(x.question_id));if(page.length<1000)break;
+   }
+  }
  }
- const byChapter=new Map();questions.forEach(q=>{if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());const topic=(q.topic||"General").trim()||"General",topics=byChapter.get(q.chapter_id);if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});const stat=topics.get(topic);stat.total++;if(answered.has(q.id))stat.done++});
+ const byChapter=new Map();
+ questions.forEach(q=>{
+  if(!byChapter.has(q.chapter_id))byChapter.set(q.chapter_id,new Map());
+  const topic=(q.topic||"General").trim()||"General",topics=byChapter.get(q.chapter_id);
+  if(!topics.has(topic))topics.set(topic,{topic,total:0,done:0});
+  const stat=topics.get(topic);stat.total++;if(answered.has(q.id))stat.done++;
+ });
  byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
- return {progress,tracking:!!cachedPackage||!!user};
+ return {progress,tracking:!navigator.onLine||!!user};
 }
 function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
