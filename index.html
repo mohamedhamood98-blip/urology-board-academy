@@ -542,6 +542,7 @@ async function loadPartExam(chapters,partTitle){
 
 
 const AUA_PDF_PAGE_BY_QUESTION=Object.freeze({"10":7,"19":14,"23":17,"34":25,"35":26,"47":35,"64":47,"78":56,"80":58,"89":64,"110":78,"113":80,"115":82,"120":86,"138":99,"145":105});
+const AUA_PDF_IMAGE_BOXES=Object.freeze({"10":[[74.234,462.628,388.674,709.478]],"19":[[72,275.54,540,485.29]],"23":[[74.234,369.298,335.631,555.305],[348,371.007,588.345,551.959]],"34":[[72,299.089,326.492,553.586]],"35":[[333,264.495,583.497,514.996],[63.5,260.998,309.993,507.496]],"47":[[148,475.224,391.919,719.074],[319.5,242.334,539.997,462.829],[70,244.886,285.564,460.425]],"64":[[74.234,392.408,323.236,555.913],[346,387.01,570.852,556.108]],"78":[[72,260.41,295.142,526.406],[374.5,236.895,568.034,534.045]],"80":[[74.234,72.005,323.746,249.498],[72,283.172,321.512,457.171],[337.5,72.505,587.012,249.998]],"89":[[74.234,400.411,368.82,642.346]],"110":[[72,267.984,397.008,539.469]],"113":[[72,72,279.001,332.996],[334,72.442,544.221,331.701]],"115":[[72,259.99,302.951,497.226]],"120":[[72,71.998,286.711,301.471]],"138":[[52,71.99,317.595,260.985],[329,72.002,586.479,258.998]],"145":[[74.234,267.988,282.246,524.491]]});
 let auaPdfUrlPromise=null,auaPdfDocumentPromise=null,auaPdfScriptPromise=null;
 async function loadAuaPdfDocument(){
  if(!window.pdfjsLib){
@@ -563,20 +564,35 @@ async function loadAuaPdfDocument(){
 }
 async function renderAuaOriginalPdfPage(container,questionNumber){
  const pageNumber=AUA_PDF_PAGE_BY_QUESTION[String(questionNumber)];
- if(!pageNumber)return;
+ const imageBoxes=AUA_PDF_IMAGE_BOXES[String(questionNumber)];
+ if(!pageNumber||!imageBoxes?.length)return;
  container.className="mcq-source-figure";
  container.replaceChildren(el("p","muted","Loading original AUA figure..."));
  try{
   const pdf=await loadAuaPdfDocument();const page=await pdf.getPage(pageNumber);
   const base=page.getViewport({scale:1});const availableWidth=Math.max(300,Math.min(container.clientWidth||680,900));
   const scale=Math.min(1.5,availableWidth/base.width);const viewport=page.getViewport({scale});
-  const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Original AUA 2026 PDF page "+pageNumber);
-  const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.floor(viewport.width*dpr);canvas.height=Math.floor(viewport.height*dpr);
-  canvas.style.width="100%";canvas.style.height="auto";
-  const context=canvas.getContext("2d");
-  await page.render({canvasContext:context,viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
-  const caption=el("figcaption","","Original source · AUA 2026 PDF · page "+pageNumber);
-  container.replaceChildren(canvas,caption);
+  const dpr=Math.min(window.devicePixelRatio||1,2);
+  const pageCanvas=document.createElement("canvas");
+  pageCanvas.width=Math.floor(viewport.width*dpr);pageCanvas.height=Math.floor(viewport.height*dpr);
+  const pageContext=pageCanvas.getContext("2d");
+  await page.render({canvasContext:pageContext,viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
+  const figures=imageBoxes.map((box,index)=>{
+   const [x0,y0,x1,y1]=box;
+   const rect=viewport.convertToViewportRectangle([x0,792-y1,x1,792-y0]);
+   const left=Math.max(0,Math.min(rect[0],rect[2]));
+   const top=Math.max(0,Math.min(rect[1],rect[3]));
+   const width=Math.min(viewport.width-left,Math.abs(rect[2]-rect[0]));
+   const height=Math.min(viewport.height-top,Math.abs(rect[3]-rect[1]));
+   const crop=document.createElement("canvas");
+   crop.width=Math.max(1,Math.round(width*dpr));crop.height=Math.max(1,Math.round(height*dpr));
+   crop.setAttribute("aria-label","Original AUA 2026 figure "+(index+1)+" for question "+questionNumber);
+   crop.style.width="100%";crop.style.height="auto";
+   crop.getContext("2d").drawImage(pageCanvas,Math.round(left*dpr),Math.round(top*dpr),crop.width,crop.height,0,0,crop.width,crop.height);
+   return crop;
+  });
+  const caption=el("figcaption","","Original AUA 2026 figure"+(figures.length>1?"s":""));
+  container.replaceChildren(...figures,caption);
  }catch(error){
   auaPdfDocumentPromise=null;container.replaceChildren(el("p","muted","Could not display the original figure: "+(error?.message||String(error))));
  }
