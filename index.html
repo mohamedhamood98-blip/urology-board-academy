@@ -262,6 +262,11 @@ async function downloadOfflineLibrary(){
 async function showOfflineStatus(){const pkg=await getOfflinePackage();const s=document.getElementById("offlineStatus");if(s)s.textContent=pkg?"Offline library available · "+pkg.books.length+" books · "+pkg.questions.length.toLocaleString()+" questions": "Offline library not downloaded yet";}
 
 const content=document.getElementById("content");
+function leaveStudyArea(){
+ const active=document.querySelector(".mcq-shell, .exam-shell, .study-area");
+ if(active)active.remove();
+}
+
 function setWelcomeVisible(visible){const panel=document.getElementById("welcomePanel");if(panel)panel.style.display=visible?"":"none";}
 function toggleAppMenu(){const menu=document.getElementById("appMenu");if(menu?.classList.contains("open"))closeAppMenu();else openAppMenu()}
 function openAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");if(!menu||!backdrop)return;menu.classList.add("open");backdrop.classList.add("open");menu.setAttribute("aria-hidden","false");backdrop.setAttribute("aria-hidden","false");toggle?.setAttribute("aria-expanded","true")}
