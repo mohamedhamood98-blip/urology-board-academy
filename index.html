@@ -88,6 +88,12 @@ body.dark .progress{background:#33445d}
 body.dark .progress span{background:#2bb7a8}
 body.dark .mcq-feedback.correct{background:#123b2c!important;color:#c9f7dc}
 body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
+.mcq-shell .mcq-option.answer-correct,.mcq-shell .mcq-option.answer-correct:has(input:checked){background:#dcf5eb;border-color:#22a06b;color:#176b4a;outline:1px solid #22a06b}
+.mcq-shell .mcq-option.answer-incorrect,.mcq-shell .mcq-option.answer-incorrect:has(input:checked){background:#ffedd5;border-color:#f59e0b;color:#9a4d00;outline:1px solid #f59e0b}
+.mcq-shell .mcq-option.answer-correct .mcq-choice-letter{background:#22a06b;color:#fff;border-color:#22a06b}
+.mcq-shell .mcq-option.answer-incorrect .mcq-choice-letter{background:#f59e0b;color:#fff;border-color:#f59e0b}
+body.dark .mcq-shell .mcq-option.answer-correct,body.dark .mcq-shell .mcq-option.answer-correct:has(input:checked){background:#173d30;border-color:#2c9b70;color:#b9f3d5;outline-color:#2c9b70}
+body.dark .mcq-shell .mcq-option.answer-incorrect,body.dark .mcq-shell .mcq-option.answer-incorrect:has(input:checked){background:#4a2b16;border-color:#c47b2c;color:#ffd29b;outline-color:#c47b2c}
 
 
 .header-actions{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
@@ -747,6 +753,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
    locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
    if(rpcError||!row){locked=false;submit.disabled=false;message(feedback,rpcError?.message||"Unable to check this answer.",true);feedback.classList.remove("hidden");return}
    questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;
+   group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.textContent=(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||"")+(row.explanation?"\n\n"+row.explanation:"");feedback.style.whiteSpace="pre-wrap";
    submit.disabled=true;submit.textContent="Submitted";
