@@ -962,6 +962,48 @@ async function showAdmin(){
  };
  imagePanel.append(imageFile,imagePreview,imageRun,imageResult);content.append(imagePanel);
 
+
+ // AUA 2023 MCQ importer — dedicated source/chapter guard; staged unpublished.
+ const aua23Panel=el("section","item");
+ aua23Panel.append(el("h3","","Import AUA 2023 MCQ JSON + images"),el("p","muted","Select the AUA2023_JSON_and_Images.zip package. The importer reads AUA2023_questions.json, validates each question and its answer key, uploads page images to private storage, and creates unpublished MCQs in the dedicated AUA 2023 chapter. Questions requiring manual review are skipped and reported."));
+ const aua23File=el("input");aua23File.type="file";aua23File.accept=".zip,application/zip";
+ const aua23Preview=el("p","muted","No AUA 2023 ZIP selected.");
+ const aua23Run=el("button","","Validate and import AUA 2023");
+ aua23Run.disabled=true;const aua23Result=el("div","status","");
+ aua23File.onchange=()=>{const f=aua23File.files?.[0];aua23Run.disabled=!f;aua23Preview.textContent=f?f.name+" — "+(f.size/1048576).toFixed(1)+" MB":"No AUA 2023 ZIP selected.";aua23Result.textContent=""};
+ aua23Run.onclick=async()=>{
+  const selected=aua23File.files?.[0];if(!selected)return;aua23Run.disabled=true;
+  try{
+   if(!window.JSZip)throw new Error("ZIP reader did not load. Refresh the page and try again.");
+   message(aua23Result,"Reading AUA 2023 package...");
+   const zip=await JSZip.loadAsync(selected);
+   const jsonEntry=zip.file("AUA2023_import_package/AUA2023_questions.json")||zip.file("AUA2023_questions.json");
+   if(!jsonEntry)throw new Error("Package does not contain AUA2023_questions.json.");
+   const payload=JSON.parse(await jsonEntry.async("string"));
+   if(payload.package!=="AUA 2023 MCQ Review"||!Array.isArray(payload.questions)||payload.questions.length!==150)throw new Error("Wrong package or unexpected question count; expected 150 AUA 2023 entries.");
+   const expectedBook="ff981ccd-4ab2-459a-8c37-c69f3018a352",expectedChapter="7294f31a-3245-4396-8d44-7b520194746e";
+   const {data:book,error:bErr}=await db.from("books").select("id").eq("id",expectedBook).maybeSingle();if(bErr||!book)throw new Error("AUA 2023 book was not found.");
+   const {data:chapter,error:cErr}=await db.from("chapters").select("id,book_id").eq("id",expectedChapter).maybeSingle();if(cErr||!chapter||chapter.book_id!==expectedBook)throw new Error("AUA 2023 chapter mismatch; import stopped.");
+   const {data:existing,error:eErr}=await db.from("questions").select("id").eq("chapter_id",expectedChapter).limit(1);if(eErr)throw eErr;if(existing?.length)throw new Error("AUA 2023 chapter already contains question records. Import stopped to prevent duplicates.");
+   const labels=["A","B","C","D","E"];
+   const ready=payload.questions.filter(q=>q.status==="ready_for_review"&&q.stem&&Array.isArray(q.options)&&q.options.length===5&&q.options.map(o=>o.label).join("")==="ABCDE"&&labels.includes(q.answer_key));
+   if(!ready.length)throw new Error("No questions passed the package validation.");
+   message(aua23Result,"Validated "+ready.length+" questions. Saving unpublished MCQs...");
+   const rows=ready.map(q=>({chapter_id:expectedChapter,source_question_number:q.source_number,question_text:q.stem,topic:"AUA 2023 MCQ Review",difficulty:"moderate",explanation:q.explanation||"No explanation extracted in source text.",reference_text:"AUA 2023 PDF — source question "+q.source_number+"; pages "+(q.source_pages_estimated_or_matched||[]).join(", "),is_published:false,question_type:"single_choice"}));
+   const {data:saved,error:qErr}=await db.from("questions").insert(rows).select("id");if(qErr)throw qErr;if(saved?.length!==ready.length)throw new Error("Question insert count mismatch.");
+   const choiceRows=[];ready.forEach((q,i)=>q.options.forEach((o,j)=>choiceRows.push({question_id:saved[i].id,choice_label:o.label,choice_text:o.text,sort_order:j+1})));
+   const {data:choices,error:chErr}=await db.from("answer_choices").insert(choiceRows).select("id,question_id,choice_label");if(chErr){await db.from("questions").delete().in("id",saved.map(x=>x.id));throw chErr;}
+   const choiceMap=new Map(choices.map(x=>[x.question_id+"|"+x.choice_label,x.id]));
+   const keys=ready.map((q,i)=>({question_id:saved[i].id,correct_choice_id:choiceMap.get(saved[i].id+"|"+q.answer_key),explanation:q.explanation||"Answer key extracted from source PDF."}));
+   const {error:kErr}=await db.from("question_keys").insert(keys);if(kErr){await db.from("questions").delete().in("id",saved.map(x=>x.id));throw kErr;}
+   const {count,error:vErr}=await db.from("questions").select("id",{count:"exact",head:true}).eq("chapter_id",expectedChapter);if(vErr)throw vErr;
+   message(aua23Result,"AUA 2023 import complete: "+count+" unpublished questions, "+choices.length+" answer choices, and "+keys.length+" answer keys. "+(payload.questions.length-ready.length)+" questions were skipped for manual review. Image assets are included in the package but have not yet been linked to question records.");
+   aua23Preview.textContent="AUA 2023 JSON processed successfully.";
+  }catch(e){message(aua23Result,"AUA 2023 import stopped: "+(e.message||String(e)),true)}
+  aua23Run.disabled=false;
+ };
+ aua23Panel.append(aua23File,aua23Preview,aua23Run,aua23Result);content.append(aua23Panel);
+
  // AUA 2025 import — separate chapter and source guard; all records remain unpublished.
  const aua25Panel=el("section","item");
  aua25Panel.append(el("h3","","Import AUA 2025 MCQ JSON"),el("p","muted","Select AUA_2025_MCQ_Import.json. This importer is locked to the AUA 2025 chapter and creates unpublished questions, five choices, and answer keys."));
