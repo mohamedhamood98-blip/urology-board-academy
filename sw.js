@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v61";
+const CACHE_NAME = CACHE_PREFIX + "v62";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
@@ -63,7 +63,7 @@ self.addEventListener("fetch", event => {
         if (response.ok) await cache.put("./index.html", response.clone());
         return response;
       } catch (_) {
-        return (await cache.match(request)) || (await cache.match("./index.html")) || (await cache.match("./"));
+        return (await cache.match(request)) || (await cache.match("./index.html")) || (await cache.match("./")) || new Response("The app is not cached yet. Open it online first.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
       }
     }
 

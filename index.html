@@ -287,7 +287,8 @@ body.dark .mcq-choice-letter{color:#d5e1ee}
 <div id="appMenuBackdrop" onclick="closeAppMenu()" aria-hidden="true"></div>
 <aside id="appMenu" aria-label="Main navigation" aria-hidden="true">
  <div class="menu-heading"><h2>Navigation</h2><button class="secondary menu-close" type="button" onclick="closeAppMenu()" aria-label="Close menu">✕</button></div>
- <button type="button" onclick="menuAction(testConnection)">Test Database Connection</button>
+ <button id="connectionTestButton" type="button" onclick="testConnection()">Test Database Connection</button>
+ <p id="connection" class="muted" role="status" aria-live="polite">Database: Not tested</p>
   <button class="secondary" type="button" onclick="menuAction(downloadOfflineLibrary)">Download all books for Offline</button>
   <p id="offlineStatus" class="muted" role="status" aria-live="polite" style="padding:10px;background:var(--surface);border-radius:8px;font-size:13px;white-space:normal">Checking offline library...</p>
  <button class="secondary" id="installAppMenuItem" type="button" onclick="menuAction(showInstallGuide)">Install this app</button>
@@ -302,7 +303,7 @@ body.dark .mcq-choice-letter{color:#d5e1ee}
 <section id="welcomePanel" class="panel" style="display:none">
 <h2>Welcome</h2><p>Your learning platform for urology board preparation.</p>
 <p class="muted">Open the ☰ menu in the top-left corner to navigate the academy.</p>
-<div id="connection" class="status muted">Database: Not tested</div>
+
 </section>
 <section id="content" class="panel"><h2>Medical Library</h2><p class="muted">Choose a section above to begin.</p></section>
 </main>
@@ -314,21 +315,48 @@ const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 // Offline library storage. Answer keys are stored only after an authenticated download.
 let offlinePackage=null;
 const OFFLINE_DB_NAME="uba_offline_v1";
-function openOfflineDB(){return new Promise((resolve,reject)=>{const request=indexedDB.open(OFFLINE_DB_NAME,1);request.onupgradeneeded=()=>{const d=request.result;if(!d.objectStoreNames.contains("library"))d.createObjectStore("library");if(!d.objectStoreNames.contains("answers"))d.createObjectStore("answers",{keyPath:"question_id"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
+function openOfflineDB(){return new Promise((resolve,reject)=>{const request=indexedDB.open(OFFLINE_DB_NAME,2);request.onblocked=()=>reject(new Error("Offline storage is blocked by another tab."));request.onupgradeneeded=()=>{const d=request.result;if(!d.objectStoreNames.contains("library"))d.createObjectStore("library");if(!d.objectStoreNames.contains("answers"))d.createObjectStore("answers",{keyPath:"question_id"});if(!d.objectStoreNames.contains("user_answers"))d.createObjectStore("user_answers",{keyPath:["user_id","question_id"]})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error)})}
 async function saveOfflinePackage(pkg){const d=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=d.transaction("library","readwrite");tx.objectStore("library").put(pkg,"published");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});d.close();offlinePackage=pkg}
-async function getOfflinePackage(){if(offlinePackage)return offlinePackage;try{const d=await openOfflineDB();const value=await new Promise((resolve,reject)=>{const tx=d.transaction("library","readonly");const r=tx.objectStore("library").get("published");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});d.close();offlinePackage=value;return value}catch(e){return null}}
-async function saveOfflineAnswer(answer){const d=await openOfflineDB();await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readwrite");tx.objectStore("answers").put(answer);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)});d.close()}
-async function getOfflineAnswers(ids){if(!ids.length)return [];const d=await openOfflineDB();const rows=await new Promise((resolve,reject)=>{const tx=d.transaction("answers","readonly"),r=tx.objectStore("answers").getAll();r.onsuccess=()=>{const wanted=new Set(ids);resolve((r.result||[]).filter(x=>wanted.has(x.question_id)))};r.onerror=()=>reject(r.error)});d.close();return rows}
+async function getOfflinePackage(reportError=false){if(offlinePackage)return offlinePackage;try{const d=await openOfflineDB();const value=await new Promise((resolve,reject)=>{const tx=d.transaction("library","readonly");const r=tx.objectStore("library").get("published");r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)});d.close();offlinePackage=value;return value}catch(e){if(reportError)throw e;return null}}
+async function saveOfflineAnswer(answer){const d=await openOfflineDB();try{await new Promise((resolve,reject)=>{const tx=d.transaction("user_answers","readwrite");tx.objectStore("user_answers").put(answer);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}finally{d.close()}}
+async function getOfflineAnswers(ids,userId){
+ if(!ids.length||!userId)return [];
+ const d=await openOfflineDB();
+ try{return await new Promise((resolve,reject)=>{const tx=d.transaction("user_answers","readonly"),r=tx.objectStore("user_answers").getAll();r.onsuccess=()=>{const wanted=new Set(ids);resolve((r.result||[]).filter(x=>x.user_id===userId&&wanted.has(x.question_id)))};r.onerror=()=>reject(r.error)})}finally{d.close()}
+}
+async function getOfflineUser(pkg){
+ if(!pkg?.ownerId)return null;
+ try{const {data}=await db.auth.getSession();const user=data?.session?.user;return user?.id===pkg.ownerId?user:null}catch(error){return null}
+}
 function offlineCheckAnswer(questionId,answer){const pkg=offlinePackage;const key=pkg?.keys?.find(x=>x.question_id===questionId);const q=pkg?.questions?.find(x=>x.id===questionId);if(!key||!q)return null;const matching=q.question_type==="matching",multi=q.question_type==="multiple_select";let correct=false,correctIds=key.correct_choice_ids||[];let correctPayload=key.answer_payload||{};if(matching){correct=Object.keys(correctPayload).length===Object.keys(answer||{}).length&&Object.entries(correctPayload).every(([k,v])=>answer?.[k]===v)}else if(multi){correct=answer.length===correctIds.length&&answer.every(x=>correctIds.includes(x))}else correct=answer===key.correct_choice_id;const choice=(id)=>pkg.choices.find(x=>x.id===id);const ids=matching?[]:multi?correctIds:[key.correct_choice_id];return {is_correct:correct,correct_choice_id:key.correct_choice_id,correct_choice_ids:correctIds,correct_payload:correctPayload,correct_choice_label:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_text:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),correct_choice_labels:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_texts:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),explanation:key.explanation||q.explanation||""}}
 async function downloadOfflineLibrary(){
- const status=document.getElementById("offlineStatus");if(status)status.textContent="Preparing secure download...";
- try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError||!session)throw new Error("Please sign in before downloading the offline library.");const {data,error}=await db.functions.invoke("offline-library",{body:{}});if(error)throw error;if(!data?.books||!data?.questions)throw new Error(data?.error||"The offline package is incomplete.");await saveOfflinePackage(data);const summary=data.books.length+" books · "+data.chapters.length+" chapters · "+data.questions.length.toLocaleString()+" questions · "+data.choices.length.toLocaleString()+" choices · "+data.emqSets.length+" EMQ sets";if(status)status.textContent="Offline library ready: "+summary;alert("Offline library saved on this device. "+summary+"\nAnswer keys are stored locally for offline marking.");}
+ const status=document.getElementById("offlineStatus");if(offlineDownloadInProgress)return;offlineDownloadInProgress=true;if(status)status.textContent="Preparing secure download...";
+ try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError||!session)throw new Error("Please sign in before downloading the offline library.");const {data,error}=await db.functions.invoke("offline-library",{body:{}});if(error)throw error;if(!["books","chapters","questions","choices","keys"].every(k=>Array.isArray(data?.[k])))throw new Error(data?.error||"The offline package is incomplete.");await saveOfflinePackage({...data,ownerId:session.user.id});const summary=data.books.length+" books · "+data.chapters.length+" chapters · "+data.questions.length.toLocaleString()+" questions · "+data.choices.length.toLocaleString()+" choices · "+(data.emqSets||[]).length+" EMQ sets";if(status)status.textContent="Offline library ready: "+summary;alert("Offline library saved on this device. "+summary+"\nAnswer keys are stored locally for offline marking.");}
  catch(e){const msg="Download failed: "+(e.message||String(e));if(status)status.textContent=msg;alert(msg);console.error("Offline library download failed:",e);}
+ finally{offlineDownloadInProgress=false}
 }
-async function showOfflineStatus(){const pkg=await getOfflinePackage();const s=document.getElementById("offlineStatus");if(s)s.textContent=pkg?"Offline library available · "+pkg.books.length+" books · "+pkg.questions.length.toLocaleString()+" questions": "Offline library not downloaded yet";}
+let offlineDownloadInProgress=false;
+async function showOfflineStatus(){
+ const s=document.getElementById("offlineStatus");if(!s||offlineDownloadInProgress)return;
+ try{
+  const pkg=await getOfflinePackage(true);
+  if(offlineDownloadInProgress)return;
+  s.textContent=pkg?"Offline data saved · "+(pkg.books||[]).length+" books · "+(pkg.questions||[]).length.toLocaleString()+" questions"+(navigator.onLine?"":" · Device offline"):"Offline library not downloaded yet"+(navigator.onLine?"":" · Device offline");
+ }catch(error){if(!offlineDownloadInProgress)s.textContent="Offline storage unavailable: "+(error?.message||String(error))}
+}
+async function initOfflineSupport(){
+ await showOfflineStatus();
+ if("serviceWorker" in navigator){
+  try{await navigator.serviceWorker.register("./sw.js",{scope:"./",updateViaCache:"none"})}
+  catch(error){console.warn("Offline app setup failed:",error);const s=document.getElementById("offlineStatus");if(s&&!offlineDownloadInProgress)s.textContent+=" · App offline setup failed"}
+ }
+}
+window.addEventListener("online",showOfflineStatus);
+window.addEventListener("offline",showOfflineStatus);
 
 const content=document.getElementById("content");
 function leaveStudyArea(){
+ document.body.classList.remove("mcq-focus-mode","study-area-active");
  const active=document.querySelector(".mcq-shell, .exam-shell, .study-area");
  if(active)active.remove();
 }
@@ -384,7 +412,7 @@ async function showBookmarkedQuestions(){
   const card=el("div","item");
   card.append(el("p","muted",item.chapterTitle||"Saved MCQ"),el("p","",item.questionText||"Question"));
   const open=el("button","","Open question");
-  open.onclick=()=>loadChapterQuestions(item.chapterId,item.chapterTitle||"Chapter",item.questionId);
+  open.onclick=()=>loadChapterQuestions(item.chapterId,item.chapterTitle||"Chapter",item.questionId,showBookmarkedQuestions);
   const remove=el("button","secondary","Remove bookmark");
   remove.onclick=()=>{setBookmarks(getBookmarks().filter(x=>x.questionId!==item.questionId));showBookmarkedQuestions()};
   card.append(open,remove);content.append(card);
@@ -398,7 +426,21 @@ const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className
 function addViewBack(parent,action,label="Back"){const row=el("div","view-back-row");const btn=el("button","view-back");btn.type="button";const arrow=el("span","back-arrow","←");arrow.setAttribute("aria-hidden","true");btn.append(arrow,document.createTextNode(label));btn.onclick=action;row.append(btn);parent.prepend(row);return row}
 
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
-async function testConnection(){const s=document.getElementById("connection");s.textContent="Connecting...";const {error}=await db.from("books").select("id").limit(1);message(s,error?"Connection failed: "+error.message:"Connected successfully to Supabase!",!!error)}
+async function testConnection(){
+ const s=document.getElementById("connection"),button=document.getElementById("connectionTestButton");
+ if(!s||button?.disabled)return;
+ if(button)button.disabled=true;message(s,"Checking database connection...");
+ try{
+  if(!navigator.onLine)throw new Error("Your device is offline.");
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{
+   const {data,error}=await db.from("books").select("id").eq("is_published",true).limit(1).abortSignal(controller.signal);
+   if(error)throw error;
+   message(s,data?.length?"Connected: published books are readable.":"Connected: no published books returned.");
+  }finally{clearTimeout(timer)}
+ }catch(error){message(s,"Connection failed: "+(error?.message||String(error)),true)}
+ finally{if(button)button.disabled=false}
+}
 function showSettings(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
@@ -458,16 +500,54 @@ function showInstallGuide(){
  link.onclick=async()=>{try{await navigator.clipboard.writeText(location.origin+location.pathname);status.textContent="App link copied."}catch(e){status.textContent="Copy unavailable. Share this page's address from your browser."}};
  panel.append(link);content.append(panel);
 }
+async function fetchStudyActivity(userId){
+ const rows=[];
+ for(let from=0;;from+=1000){
+  const {data,error}=await db.from("daily_question_activity").select("question_id,is_correct,answered_at").eq("user_id",userId).order("answered_at",{ascending:false}).order("question_id").range(from,from+999);
+  if(error)throw error;
+  rows.push(...(data||[]));if(!data||data.length<1000)return rows;
+ }
+}
+function renderPerformanceStats(parent,attempts){
+ const unique=new Set(attempts.map(x=>x.question_id)).size;
+ const correct=attempts.filter(x=>x.is_correct===true).length;
+ const values=el("div","dashboard-grid");
+ [["Unique questions attempted",unique],["Recorded attempts",attempts.length],["Answer accuracy",attempts.length?Math.round(correct/attempts.length*100)+"%":"—"]].forEach(([label,value])=>{
+  const box=el("div","stat");box.append(el("span","muted",label),el("strong","",String(value)));values.append(box);
+ });
+ parent.append(values);
+}
+async function showStudyDashboard(){
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.dataset.view="study-dashboard";content.replaceChildren();
+ addViewBack(content,showHomeDashboard,"Home");
+ const panel=el("section","dashboard-tile");panel.append(el("h2","","Study Dashboard"),el("p","muted","Review your recorded practice and continue studying."));
+ const status=el("p","muted","Loading your study activity...");status.setAttribute("role","status");panel.append(status);content.append(panel);
+ const practice=el("button","","Browse question bank");practice.onclick=showQuestionBank;
+ try{
+  if(!navigator.onLine){status.textContent="You are offline. Connect to the internet to view your account's study activity.";panel.append(practice);return}
+  const {data,error}=await db.auth.getUser();studentUser=data?.user||null;
+  if(!studentUser){
+   status.textContent="Sign in to view your personal progress.";
+   const login=el("button","","Sign in");login.onclick=()=>showStudentLogin(showStudyDashboard);panel.append(login,practice);return;
+  }
+  if(error)throw error;
+  const attempts=await fetchStudyActivity(studentUser.id);
+  status.textContent=attempts.length?"Results from your recorded answers.":"No answers recorded yet. Choose a source to begin.";
+  renderPerformanceStats(panel,attempts);
+  if(attempts.length&&attempts[0].answered_at)panel.append(el("p","muted","Last recorded answer: "+new Date(attempts[0].answered_at).toLocaleString()));
+  panel.append(practice);
+ }catch(error){message(status,"Study activity unavailable: "+(error?.message||String(error)),true);const retry=el("button","secondary","Retry");retry.onclick=showStudyDashboard;panel.append(retry,practice)}
+}
 async function showHomeDashboard(){
  setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
  content.dataset.view="home";content.replaceChildren();
- const root=el("div","","");root.id="homeDashboard";
- const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
+ const root=el("div","","");root.id="homeDashboard";content.append(root);
+ if(navigator.onLine){const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null}else studentUser=null;
  const installCard=el("section","dashboard-tile");installCard.id="installGuideHomeCard";installCard.append(el("h3","","Install on your phone"),el("p","muted","Add Urology Board Academy to your home screen on Android or iPhone."));const installOpen=el("button","","Installation instructions");installOpen.onclick=showInstallGuide;installCard.append(installOpen);root.append(installCard);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Choose your study source"),el("p","muted","Select a book or question source to open its chapters."));
  const sourceGrid=el("div","source-picker-grid");
- const {data:sourceBooks,error:sourceError}=await db.from("books").select("id,title,author,edition").eq("is_published",true).order("title");
+ const {data:sourceBooks,error:sourceError}=navigator.onLine?await db.from("books").select("id,title,author,edition").eq("is_published",true).order("title"):{data:(await getOfflinePackage())?.books||[]};
  if(sourceError){sourcePicker.append(el("p","muted","Sources could not be loaded: "+sourceError.message))}
  else if(!sourceBooks?.length){sourcePicker.append(el("p","muted","No published sources are available yet."))}
  else sourceBooks.forEach(book=>{
@@ -482,45 +562,50 @@ async function showHomeDashboard(){
   sourceGrid.append(tile);
  });
  sourcePicker.append(sourceGrid);root.append(sourcePicker);
- const searchTile=el("div","dashboard-tile");searchTile.append(el("h3","","Instant Question Search"),el("p","muted","Search question stems and topics across the Campbell question bank."));
- const search=el("input");search.type="search";search.placeholder="Search all questions...";
- const results=el("div","search-results");searchTile.append(search,results);
- let searchTimer=null;
+ const searchTile=el("div","dashboard-tile");searchTile.append(el("h3","","Instant Question Search"),el("p","muted","Search published question stems and topics across all study sources."));
+ const search=el("input");search.type="search";search.placeholder="Search all questions...";search.setAttribute("aria-label","Search all questions");
+ const results=el("div","search-results");results.setAttribute("aria-live","polite");searchTile.append(search,results);
+ let searchTimer=null,searchVersion=0;
  search.addEventListener("input",()=>{
-  clearTimeout(searchTimer);searchTimer=setTimeout(async()=>{
-   const term=search.value.trim();results.replaceChildren();
-   if(term.length<3){if(term)results.append(el("p","muted","Enter at least 3 characters."));return}
-   const {data,error}=await db.from("questions").select("id,chapter_id,question_text,topic,chapters!inner(chapter_number,title,part_number,part_title)").eq("is_published",true).or("question_text.ilike.%"+term+"%,topic.ilike.%"+term+"%").limit(30);
-   if(error){results.append(el("p","status",error.message));return}
-   if(!data?.length){results.append(el("p","muted","No matching questions found."));return}
-   data.forEach(q=>{
-    const card=el("div","search-result");
-    card.append(el("p","muted","Part "+(q.chapters?.part_number||"—")+" · Chapter "+q.chapters?.chapter_number+" — "+(q.chapters?.title||"")),el("p","",q.question_text));
-    const open=el("button","","Open question");open.onclick=()=>loadChapterQuestions(q.chapter_id,q.chapters?.title||"Chapter",q.id);
-    card.append(open);results.append(card);
-   });
+  clearTimeout(searchTimer);const version=++searchVersion,term=search.value.trim();results.replaceChildren();
+  if(term.length<3){if(term)results.append(el("p","muted","Enter at least 3 characters."));return}
+  results.append(el("p","muted","Searching..."));
+  searchTimer=setTimeout(async()=>{
+   try{
+    if(!sourceBooks?.length)throw new Error("Study sources are unavailable.");
+    const bookIds=sourceBooks.map(book=>book.id),bookNames=new Map(sourceBooks.map(book=>[book.id,book.title]));
+    const query=(column)=>db.from("questions").select("id,chapter_id,question_text,topic,chapters!inner(chapter_number,title,part_number,part_title,book_id)").eq("is_published",true).eq("chapters.is_published",true).in("chapters.book_id",bookIds).ilike(column,"%"+term+"%").order("id").limit(30);
+    let found;
+    if(!navigator.onLine){
+     const pkg=await getOfflinePackage(),chapters=new Map((pkg?.chapters||[]).filter(c=>bookNames.has(c.book_id)).map(c=>[c.id,c])),needle=term.toLowerCase();
+     found=(pkg?.questions||[]).filter(q=>chapters.has(q.chapter_id)&&[q.question_text,q.topic].some(v=>String(v||"").toLowerCase().includes(needle))).slice(0,30).map(q=>({...q,chapters:chapters.get(q.chapter_id)}));
+    }else{
+     const [stemMatches,topicMatches]=await Promise.all([query("question_text"),query("topic")]);
+     if(stemMatches.error||topicMatches.error)throw stemMatches.error||topicMatches.error;
+     found=[...new Map([...(stemMatches.data||[]),...(topicMatches.data||[])].map(q=>[q.id,q])).values()].slice(0,30);
+    }
+    if(version!==searchVersion||!results.isConnected)return;
+    results.replaceChildren();
+    if(!found.length){results.append(el("p","muted","No matching questions found."));return}
+    results.append(el("p","muted",found.length+" matching questions (up to 30)."));
+    found.forEach(q=>{
+     const card=el("div","search-result");
+     card.append(el("p","muted",(bookNames.get(q.chapters?.book_id)||"Study source")+" · Chapter "+(q.chapters?.chapter_number||"—")+" — "+(q.chapters?.title||"")),el("p","",q.question_text));
+     const open=el("button","","Open question");open.onclick=()=>loadChapterQuestions(q.chapter_id,q.chapters?.title||"Chapter",q.id,showHomeDashboard);
+     card.append(open);results.append(card);
+    });
+   }catch(error){if(version===searchVersion&&results.isConnected){results.replaceChildren();results.append(el("p","status","Search unavailable: "+(error.message||String(error))))}}
   },350);
  });
  root.append(searchTile);
  const statsTile=el("div","dashboard-tile");statsTile.append(el("h3","","Overall Performance"));
  if(studentUser){
-  const {data:activity,error}=await db.from("daily_question_activity").select("question_id,is_correct").eq("user_id",studentUser.id);
-  if(error){statsTile.append(el("p","muted","Performance data unavailable: "+error.message))}
-  else{
-   const attempts=activity||[], unique=new Set(attempts.map(x=>x.question_id)).size;
-   const correct=attempts.filter(x=>x.is_correct).length;
-   const accuracy=attempts.length?Math.round(correct/attempts.length*100):0;
-   const values=el("div","dashboard-grid");
-   [[ "Questions attempted",unique ],["Answer accuracy",accuracy+"%"]].forEach(([label,value])=>{
-    const box=el("div","stat");box.append(el("span","muted",label),el("strong","",String(value)));values.append(box)
-   });
-   statsTile.append(values);
-  }
+  try{renderPerformanceStats(statsTile,await fetchStudyActivity(studentUser.id))}catch(error){statsTile.append(el("p","muted","Performance data unavailable: "+(error.message||String(error))))}
+  const details=el("button","secondary","Open study dashboard");details.onclick=showStudyDashboard;statsTile.append(details);
  }else{
   const login=el("button","","Sign in to view your performance");login.onclick=showStudentLogin;statsTile.append(login);
  }
  root.append(statsTile);
- content.append(root);
 }
 async function loadPartExam(chapters,partTitle){
  if(!studentUser){const {data}=await db.auth.getUser();studentUser=data?.user||null}
@@ -688,7 +773,7 @@ async function loadTopicProgress(chapters){
   const cachedPackage=await getOfflinePackage();
   if(!cachedPackage)return {error:{message:"Offline library is not downloaded."},progress,tracking:false};
   questions=(cachedPackage.questions||[]).filter(q=>chapterIds.includes(q.chapter_id));
-  const rows=await getOfflineAnswers(questions.map(q=>q.id));rows.forEach(x=>answered.add(x.question_id));
+  user=await getOfflineUser(cachedPackage);const rows=await getOfflineAnswers(questions.map(q=>q.id),user?.id);rows.forEach(x=>answered.add(x.question_id));
  }else{
   for(let start=0;;start+=1000){
    const {data,error}=await db.from("questions").select("id,chapter_id,topic").eq("is_published",true).in("chapter_id",chapterIds).order("created_at").range(start,start+999);
@@ -712,7 +797,7 @@ async function loadTopicProgress(chapters){
   const stat=topics.get(topic);stat.total++;if(answered.has(q.id))stat.done++;
  });
  byChapter.forEach((topics,chapterId)=>progress.set(chapterId,[...topics.values()].sort((a,b)=>a.topic.localeCompare(b.topic))));
- return {progress,tracking:!navigator.onLine||!!user};
+ return {progress,tracking:!!user};
 }
 function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
  const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
@@ -788,7 +873,7 @@ async function loadChapters(bookId,title){
  }
  const status=el("p","muted","Calculating topic progress...");content.append(status);const stats=await loadTopicProgress(data);status.remove();
  if(stats.error)content.append(el("p","status","Progress data could not be loaded: "+stats.error.message));
- const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
+ const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title,null,()=>loadChapters(bookId,title)),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
  const back=el("button","secondary","Back");back.onclick=()=>chapterListBack();content.append(back);
 }
 
@@ -796,7 +881,7 @@ async function loadChapters(bookId,title){
 let authReturnAction=null;
 function enterStudyArea(){document.body.classList.add("study-area-active");}
 async function showStudentLogin(returnAction){
- authReturnAction=returnAction||showHomeDashboard;
+ authReturnAction=typeof returnAction==="function"?returnAction:showHomeDashboard;
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,()=>showHomeDashboard(),"Home");
  content.append(el("h2","","Sign in"),el("p","muted","Sign in with your academy account to answer questions and save progress."));
@@ -812,16 +897,57 @@ async function showQuestionBank(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
  content.append(el("h2","","Question Bank"),el("p","muted","Choose a published source, then open its chapter questions."));
- const {data:books,error}=await db.from("books").select("id,title,author").eq("is_published",true).order("title");
+ const {data:books,error}=navigator.onLine?await db.from("books").select("id,title,author").eq("is_published",true).order("title"):{data:(await getOfflinePackage())?.books||[]};
  if(error){content.append(el("p","status",error.message));return}
  if(!books?.length){content.append(el("p","muted","No published question sources are available."));return}
  books.forEach(book=>{const card=el("div","item");card.append(el("h3","",book.title),el("p","muted",book.author||""));const b=el("button","","Open chapters");b.onclick=()=>{chapterListBack=showQuestionBank;loadChapters(book.id,book.title)};card.append(b);content.append(card)});
 }
-async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
+async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="offline-mcq";
+ addViewBack(content,returnAction,"Back");
+ content.append(el("h2","","Offline practice · "+title),el("p","muted","Answers are stored on this device. Online account progress is not updated automatically. Images and PDF resources may require internet."));
+ const status=el("p","status","Loading saved questions...");content.append(status);
+ try{
+  const pkg=await getOfflinePackage(true),user=await getOfflineUser(pkg);
+  if(!pkg||!user){status.textContent="Connect to the internet, sign in, and download the library again for this account before practicing offline.";return}
+  const questions=(pkg.questions||[]).filter(q=>q.chapter_id===chapterId).sort((a,b)=>(a.source_question_number??Infinity)-(b.source_question_number??Infinity)||String(a.created_at||"").localeCompare(String(b.created_at||"")));
+  if(!questions.length){status.textContent="No questions from this chapter are saved.";return}
+  const previous=new Map((await getOfflineAnswers(questions.map(q=>q.id),user.id)).map(a=>[a.question_id,a]));
+  let index=Math.max(0,questions.findIndex(q=>q.id===focusQuestionId));
+  const exercise=el("section","item");content.append(exercise);
+  function render(){
+   const q=questions[index];exercise.replaceChildren();
+   status.textContent="Question "+(index+1)+" of "+questions.length+" · "+previous.size+" answered locally";
+   exercise.append(el("h3","",q.question_text));
+   const choices=(pkg.choices||[]).filter(c=>c.question_id===q.id).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));
+   const feedback=el("p","status","");
+   const form=el("form",""),submit=el("button","","Check answer");submit.type="submit";
+   const saved=previous.get(q.id);
+   const supported=!q.question_type||q.question_type==="single_choice";
+   if(!supported||!choices.length){feedback.textContent="This question format is not supported in offline practice. Open it online."}
+   else{
+    choices.forEach(c=>{const label=el("label","mcq-option"),input=el("input");input.type="radio";input.name="offline-choice";input.value=c.id;input.checked=saved?.selected_choice_id===c.id;input.disabled=!!saved;label.append(input,document.createTextNode(c.choice_label+". "+c.choice_text));form.append(label)});
+    const explain=row=>{feedback.textContent=(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" "+(row.correct_choice_text||"")+(row.explanation?" — "+row.explanation:"");submit.disabled=true;form.querySelectorAll("input").forEach(input=>input.disabled=true)};
+    if(saved){const row=offlineCheckAnswer(q.id,saved.selected_choice_id);if(row)explain(row)}
+    form.onsubmit=async event=>{event.preventDefault();const selected=form.querySelector("input:checked");if(!selected){feedback.textContent="Select an answer first.";return}const row=offlineCheckAnswer(q.id,selected.value);if(!row){feedback.textContent="Answer key is unavailable offline.";return}submit.disabled=true;
+     try{const answer={user_id:user.id,question_id:q.id,selected_choice_id:selected.value,is_correct:!!row.is_correct,answered_at:new Date().toISOString()};await saveOfflineAnswer(answer);previous.set(q.id,answer);explain(row);status.textContent="Question "+(index+1)+" of "+questions.length+" · "+previous.size+" answered locally"}
+     catch(error){submit.disabled=false;feedback.textContent="Unable to save your answer: "+(error.message||String(error))}
+    };
+    form.append(submit);exercise.append(form);
+   }
+   exercise.append(feedback);
+   const buttons=el("div","mcq-navigation"),back=el("button","secondary","Previous"),next=el("button","secondary","Next");
+   back.disabled=index===0;next.disabled=index===questions.length-1;back.onclick=()=>{index--;render()};next.onclick=()=>{index++;render()};buttons.append(back,next);exercise.append(buttons);
+  }
+  render();
+ }catch(error){status.textContent="Offline practice unavailable: "+(error?.message||String(error))}
+}
+async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnAction=()=>loadChapters(activeBookId,activeBookTitle||"Question Bank")){
+ if(!navigator.onLine)return loadOfflineChapter(chapterId,title,focusQuestionId,returnAction);
  const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
- if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId));return}
+ if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId,returnAction));return}
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();document.body.classList.add("mcq-focus-mode");content.replaceChildren();content.dataset.view="mcq";
- addViewBack(content,()=>loadChapters(activeBookId,activeBookTitle||"Question Bank"),"Back to chapters");
+ addViewBack(content,returnAction,"Back");
  const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
  const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
  const {data:questions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic,source_question_number").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
@@ -832,7 +958,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  const {data:savedRows,error:savedRowsError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,is_correct,answered_at").eq("user_id",studentUser.id).in("question_id",questions.map(q=>q.id)).order("answered_at",{ascending:false});
  if(savedRowsError)console.warn("Could not restore saved MCQ answers:",savedRowsError.message);else (savedRows||[]).forEach(row=>{if(!savedAnswers.has(row.question_id)&&row.selected_choice_id){savedAnswers.set(row.question_id,row);const savedIndex=questions.findIndex(q=>q.id===row.question_id);if(savedIndex>=0)questionResults[savedIndex]=!!row.is_correct}});
  const toolbar=el("div","mcq-utility-bar");const toolActions=el("div","mcq-utility-actions");
- const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=()=>{document.body.classList.remove("mcq-focus-mode");loadChapters(activeBookId,activeBookTitle||"Question Bank")};
+ const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=()=>{document.body.classList.remove("mcq-focus-mode");returnAction()};
  const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=()=>{toggleCurrentBookmark();const saved=getBookmarks().some(item=>item.questionId===currentBookmark?.questionId);bookmarkTool.textContent=saved?"★":"☆";bookmarkTool.classList.toggle("saved",saved);bookmarkTool.title=saved?"Remove bookmark":"Bookmark this question"};
  const scoreTool=el("span","mcq-tool mcq-tool-score","0 / "+questions.length);scoreTool.setAttribute("aria-label","Answered questions");
  const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");searchTool.onclick=()=>{const term=prompt("Search questions in this chapter:");if(!term?.trim())return;const lower=term.trim().toLowerCase();let match=questions.findIndex((item,i)=>i>index&&item.question_text.toLowerCase().includes(lower));if(match<0)match=questions.findIndex(item=>item.question_text.toLowerCase().includes(lower));if(match<0){alert("No matching question found.");return}index=match;render();window.scrollTo({top:0,behavior:"smooth"})};
@@ -852,12 +978,12 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
   if(!choices?.length){message(feedback,"No answer choices are available for this question.",true);feedback.classList.remove("hidden");return}
   const group=el("div","");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
-  async function displayCheckedAnswer(choiceId){const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});const row=Array.isArray(result)?result[0]:result;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
+  async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
   const previouslySaved=savedAnswers.get(q.id);if(previouslySaved){const savedRadio=group.querySelector('input[value="'+previouslySaved.selected_choice_id+'"]');if(savedRadio){savedRadio.checked=true;locked=true;await displayCheckedAnswer(previouslySaved.selected_choice_id)}else savedAnswers.delete(q.id)}
   submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
    locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
    if(rpcError||!row){locked=false;submit.disabled=false;message(feedback,rpcError?.message||"Unable to check this answer.",true);feedback.classList.remove("hidden");return}
-   savedAnswers.set(q.id,{question_id:q.id,selected_choice_id:selected.value,is_correct:!!row.is_correct,answered_at:new Date().toISOString()});await displayCheckedAnswer(selected.value);
+   savedAnswers.set(q.id,{question_id:q.id,selected_choice_id:selected.value,is_correct:!!row.is_correct,answered_at:new Date().toISOString()});await displayCheckedAnswer(selected.value,row);
   };
   previous.onclick=()=>{if(index>0){index--;render();window.scrollTo({top:0,behavior:"smooth"})}};
   next.onclick=()=>{if(index<questions.length-1){index++;render();window.scrollTo({top:0,behavior:"smooth"})}};
@@ -1328,6 +1454,8 @@ async function showAdmin(){
  const signout=el("button","secondary","Sign out");signout.onclick=async()=>{await db.auth.signOut();adminUser=null;showHomeDashboard()};content.append(signout);
 }
 
+// Initialize offline storage and the app shell independently of the library view.
+initOfflineSupport().catch(error=>console.warn("Offline initialization failed:",error));
 // Load the published medical library as soon as the app opens.
 showLibrary().catch(error=>{
  const panel=document.getElementById("content");
