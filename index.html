@@ -426,6 +426,17 @@ body.dark .mcq-ready .mcq-tool:not(.mcq-tool-score):not(.saved){color:#eaf5fa}
 @media(max-width:350px){.mcq-ready .mcq-utility-actions{gap:4px}.mcq-ready .mcq-tool{min-height:46px;font-size:24px}.mcq-ready .mcq-tool-score{font-size:13px}.mcq-ready .mcq-tool-font{font-size:20px}.mcq-ready .mcq-tool-search{font-size:0}}
 @media(max-width:319px){.mcq-ready .mcq-utility-actions{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
+
+/* Roomy answer cards: consistent minimum height and natural expansion for long answers. */
+.mcq-ready .mcq-option{align-items:flex-start;min-height:78px;gap:14px;padding:18px 16px;margin:11px 0;border-width:1.5px;border-radius:14px;line-height:1.52;font-weight:500}
+.mcq-ready .mcq-choice-letter{width:36px;height:36px;flex:0 0 36px;font-size:15px;margin:0}
+.mcq-ready .mcq-choice-text{font-weight:500;align-self:center;min-width:0}
+.mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.answer-incorrect){border-color:#159d99;outline-color:#159d99;background:color-mix(in srgb,var(--item) 82%,#159d99 18%)}
+.mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.answer-incorrect) .mcq-choice-letter{background:#087f80;border-color:#159d99;color:#fff}
+body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.answer-incorrect){background:#1b4148;border-color:#55c8be;outline-color:#55c8be}
+@media(max-width:420px){.mcq-ready .mcq-option{min-height:76px;padding:16px 14px;gap:12px;margin:10px 0}.mcq-ready .mcq-choice-letter{width:34px;height:34px;flex-basis:34px;font-size:14px}}
+@media(max-width:350px){.mcq-ready .mcq-option{padding-inline:12px;gap:10px}}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
