@@ -1061,9 +1061,9 @@ async function showAdmin(){
  sourcePdfRun.onclick=async()=>{
   const selected=sourcePdfFile.files?.[0];if(!selected)return;sourcePdfRun.disabled=true;
   try{
-   const title=(sourcePdfTitle.value||selected.name.replace(/\\.pdf$/i,"")).trim();
+   const title=(sourcePdfTitle.value||selected.name.replace(/\.pdf$/i,"")).trim();
    if(!title)throw new Error("Enter a document title.");
-   if(!/\\.pdf$/i.test(selected.name)||selected.type&&selected.type!=="application/pdf")throw new Error("Select a valid PDF file.");
+   if(!/\.pdf$/i.test(selected.name)||selected.type&&selected.type!=="application/pdf")throw new Error("Select a valid PDF file.");
    if(selected.size<1||selected.size>100*1024*1024)throw new Error("PDF must be between 1 byte and 100 MB.");
    const safeName=selected.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"_").replace(/^_+|_+$/g,"").slice(-120)||"source.pdf";
    const storagePath="source-pdfs/"+Date.now()+"_"+safeName;
