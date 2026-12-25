@@ -627,7 +627,7 @@ async function showLibrary(){
   data=res.data;error=res.error;
   if(!error){
    const rr=await db.from("resources").select("id,title,resource_type,file_url").is("chapter_id",null).eq("is_published",true).order("created_at",{ascending:false});
-   resources=rr.data||[];
+   resources=(rr.data||[]).filter(r=>!/^AUA 2026 MCQ Review(?:\s*[—-]\s*Original PDF)?$/i.test((r.title||"").trim()));
    if(rr.error)content.append(el("p","status","PDF resources could not be loaded: "+rr.error.message));
   }
  }
