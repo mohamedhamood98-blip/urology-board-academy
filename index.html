@@ -512,6 +512,7 @@ async function loadPartExam(chapters,partTitle){
    if(row.is_correct)score++;answered++;locked=true;
    answers.push({question:q.question_text,selected:(picked?.choice_label||"")+" "+(picked?.choice_text||""),correct:(row.correct_choice_label||"")+" "+(row.correct_choice_text||""),isCorrect:!!row.is_correct,explanation:row.explanation||q.explanation||""});
    questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;
+   questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    message(status,"Answer recorded. Continue to the next question.");
    submit.classList.add("hidden");next.classList.remove("hidden");
@@ -730,6 +731,9 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,themeTool);toolbar.append(toolActions);
  const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"),el("span","mcq-index-free","Free navigation"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
  root.replaceChildren(toolbar,root.firstChild,position,stem,choicesBox,chapterIndex,bottomCount,feedback,submit,next);
+
+ function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
+
  async function render(){
   locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
   stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
