@@ -437,6 +437,25 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 @media(max-width:420px){.mcq-ready .mcq-option{min-height:76px;padding:16px 14px;gap:12px;margin:10px 0}.mcq-ready .mcq-choice-letter{width:34px;height:34px;flex-basis:34px;font-size:14px}}
 @media(max-width:350px){.mcq-ready .mcq-option{padding-inline:12px;gap:10px}}
 
+
+/* Readable study-source and chapter headings. */
+.source-card .source-name{font-size:23px;line-height:1.35;font-weight:750;letter-spacing:-.02em;overflow-wrap:anywhere}
+.source-card .source-hint{font-size:14px;line-height:1.45}
+.library-book-card h3,.bank-book-card h3{font-size:23px;line-height:1.4;font-weight:750;overflow-wrap:anywhere}
+.part-heading-title{font-size:20px;line-height:1.4}
+.chapter-list .chapter-row-clickable .chapter-title{font-size:20px!important;line-height:1.45!important}
+.chapter-list .chapter-row-clickable{padding:16px!important}
+.chapter-only-count{font-size:14px}.chapter-only-percent{font-size:15px}
+.aua-year-list{display:grid;gap:12px;margin-top:14px}
+.aua-year-card{display:grid;gap:9px;text-align:left;width:100%;margin:0;padding:17px 18px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:15px}
+.aua-year-card:hover{border-color:var(--accent);filter:none}
+.aua-year-title{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:23px;font-weight:750;line-height:1.3}
+.aua-year-arrow{color:var(--accent);font-size:23px}
+.aua-year-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--muted);font-size:14px;font-weight:550}
+.aua-year-meta strong{color:var(--accent);font-size:15px}
+.aua-year-card .chapter-only-bar{height:6px}
+@media(max-width:600px){.source-card .source-name{font-size:22px}.library-book-card h3,.bank-book-card h3{font-size:21px}.part-heading-title{font-size:19px}.chapter-list .chapter-row-clickable .chapter-title{font-size:19px!important}.chapter-list .chapter-row-clickable{padding:14px!important}.aua-year-card{padding:15px 14px}.aua-year-title{font-size:22px}}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -492,6 +511,14 @@ function readPublishedBooks(){
  if(!navigator.onLine)return getOfflinePackage().then(pkg=>({data:pkg?.books||[]}));
  return cachedPublicQuery("published-books",()=>db.from("books").select("id,title,author,edition,description").eq("is_published",true).order("title"));
 }
+function auaBookYear(book){const m=String(book?.title||"").trim().match(/^AUA\s+(20\d{2})\b/i);return m?Number(m[1]):null}
+function groupStudySources(books){
+ const result=[],annual=[];let insertion=-1;
+ for(const book of books||[]){const year=auaBookYear(book);if(year!==null){if(insertion<0)insertion=result.length;annual.push({...book,year})}else result.push(book)}
+ if(annual.length){annual.sort((a,b)=>b.year-a.year||String(a.title).localeCompare(String(b.title)));const years=[...new Set(annual.map(b=>b.year))];const range=years.length===1?String(years[0]):years[years.length-1]+"–"+years[0];result.splice(insertion,0,{id:"aua-annual-review",title:"AUA MCQ Review",edition:range,author:years.length+" annual chapters",auaBooks:annual})}
+ return result;
+}
+function openStudySource(book,back){chapterListBack=back;return book.auaBooks?showAuaYears(book.auaBooks,back):loadChapters(book.id,book.title)}
 function readPublishedChapters(bookId){
  if(!navigator.onLine)return getOfflinePackage().then(pkg=>({data:(pkg?.chapters||[]).filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}));
  return cachedPublicQuery("chapters:"+bookId,()=>db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order"));
@@ -790,10 +817,10 @@ async function showHomeDashboard(){
    if(error)throw error;
    loading.remove();
    if(!books?.length){sourceGrid.append(el("p","muted","No published study sources are available yet."));return}
-   books.forEach(book=>{
+   groupStudySources(books).forEach(book=>{
     const tile=el("button","source-card"),name=el("span","source-name",book.title),hint=el("span","source-hint",[book.author,book.edition].filter(Boolean).join(" · ")||"Open chapters"),arrow=el("span","source-arrow","→");
     arrow.setAttribute("aria-hidden","true");tile.append(name,hint,arrow);tile.setAttribute("aria-label","Open chapters for "+book.title);
-    tile.onclick=()=>{chapterListBack=showHomeDashboard;loadChapters(book.id,book.title)};sourceGrid.append(tile);
+    tile.onclick=()=>openStudySource(book,showHomeDashboard);sourceGrid.append(tile);
    });
   }catch(error){loading.textContent="Sources could not be loaded: "+(error.message||String(error));const retry=el("button","secondary","Retry");retry.onclick=showHomeDashboard;sourcePicker.append(retry)}
  })();
@@ -952,9 +979,9 @@ async function showLibrary(){
    pending.remove();
    if(!data?.length){bookSection.append(el("p","muted",navigator.onLine?"No published books are available yet.":"No offline library is saved on this device."));return}
    bookSection.append(el("h3","","Books"));
-   data.forEach(b=>{
+   groupStudySources(data).forEach(b=>{
     const box=el("div","item library-book-card");box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);
-    const openBook=()=>{chapterListBack=showLibrary;loadChapters(b.id,b.title)};
+    const openBook=()=>openStudySource(b,showLibrary);
     box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};
     box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));
     const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);bookSection.append(box)
@@ -1076,6 +1103,36 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
  search.addEventListener("input",render);render();
  return {search,count,list,updateProgress(next,enabled){topicProgress=next;tracking=enabled;progressReady=true;render()}};
 }
+function renderAuaYearCards(entries,onChoose){
+ const list=el("div","aua-year-list"),rows=[];
+ for(const entry of entries){
+  const card=el("button","aua-year-card"),heading=el("span","aua-year-title"),arrow=el("span","aua-year-arrow","›");arrow.setAttribute("aria-hidden","true");
+  heading.append(el("span","","AUA "+entry.book.year),arrow);
+  const meta=el("span","aua-year-meta"),count=el("span","","Loading question count…"),pct=el("strong","","—");meta.append(count,pct);
+  const bar=el("span","chapter-only-bar"),fill=el("span","");fill.style.width="0%";bar.setAttribute("aria-hidden","true");bar.append(fill);card.append(heading,meta,bar);
+  card.type="button";card.setAttribute("aria-label","Open AUA "+entry.book.year);card.onclick=()=>onChoose(entry);
+  if(!entry.chapters.length){card.disabled=true;count.textContent=entry.error?"Chapters unavailable":"No published chapters";}
+  list.append(card);rows.push({entry,count,pct,fill});
+ }
+ return {list,updateProgress(progress,tracking){for(const {entry,count,pct,fill} of rows){if(!entry.chapters.length)continue;const totals=entry.chapters.reduce((acc,c)=>{for(const t of progress.get(c.id)||[]){acc.total+=t.total;acc.done+=t.done}return acc},{total:0,done:0});count.textContent=(tracking?totals.done:"—")+"/"+totals.total+" MCQs";const percent=tracking&&totals.total?Math.round(totals.done/totals.total*100):null;pct.textContent=percent===null?"—":percent+"%";fill.style.width=(percent||0)+"%"}}};
+}
+async function showAuaYears(books,back=showHomeDashboard){
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.dataset.view="book-chapters";content.replaceChildren();
+ const view=el("div");content.append(view);addViewBack(view,back,"Back");view.append(el("h2","","AUA MCQ Review"),el("p","muted","Choose an annual chapter."));
+ const loading=el("p","loading-placeholder","Loading annual chapters…");loading.setAttribute("role","status");view.append(loading);
+ const sorted=[...books].sort((a,b)=>b.year-a.year);
+ const entries=await Promise.all(sorted.map(async book=>{try{const r=await readPublishedChapters(book.id);return {book,chapters:r.data||[],error:r.error}}catch(error){return {book,chapters:[],error}}}));
+ if(!view.isConnected)return;loading.remove();
+ const reopen=()=>showAuaYears(books,back);
+ const ui=renderAuaYearCards(entries,entry=>{if(entry.chapters.length===1){const c=entry.chapters[0];loadChapterQuestions(c.id,c.title,null,reopen)}else{chapterListBack=reopen;loadChapters(entry.book.id,entry.book.title)}});
+ view.append(ui.list);
+ if(entries.some(e=>e.error)){const retry=el("button","secondary","Retry unavailable years");retry.onclick=reopen;view.append(retry)}
+ const chapters=entries.flatMap(e=>e.chapters);if(!chapters.length)return;
+ const progressStatus=el("p","loading-placeholder","Loading progress…");progressStatus.setAttribute("role","status");view.append(progressStatus);
+ const progressTask=(async()=>{try{const r=await loadTopicProgress(chapters);if(!view.isConnected)return;if(r.error){progressStatus.textContent="Progress unavailable.";return}ui.updateProgress(r.progress,r.tracking);progressStatus.remove()}catch(error){if(view.isConnected)progressStatus.textContent="Progress unavailable."}})();
+ const resourcesTask=(async()=>{if(!navigator.onLine)return;try{const ids=chapters.map(c=>c.id);const {data,error}=await cachedPublicQuery("aua-annual-resources:"+ids.join(","),()=>db.from("resources").select("id,title,resource_type,file_url,chapter_id").in("chapter_id",ids).eq("is_published",true).order("created_at",{ascending:false}));if(!view.isConnected)return;if(error)throw error;if(data?.length){const section=el("section");section.append(el("h3","","Annual PDF Resources"));for(const r of data)section.append(renderPdfResourceCard(r));view.append(section)}}catch(error){if(view.isConnected)view.append(el("p","muted","Annual PDF resources unavailable."))}})();
+ await Promise.allSettled([progressTask,resourcesTask]);
+}
 let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
  activeBookId=bookId;activeBookTitle=title;leaveStudyArea();content.dataset.view="book-chapters";content.replaceChildren();
@@ -1133,7 +1190,7 @@ async function showQuestionBank(){
  const {data:books,error}=await readPublishedBooks();
  if(error){content.append(el("p","status",error.message));return}
  if(!books?.length){content.append(el("p","muted","No published question sources are available."));return}
- books.forEach(book=>{const card=el("div","item");card.append(el("h3","",book.title),el("p","muted",book.author||""));const b=el("button","","Open chapters");b.onclick=()=>{chapterListBack=showQuestionBank;loadChapters(book.id,book.title)};card.append(b);content.append(card)});
+ groupStudySources(books).forEach(book=>{const card=el("div","item bank-book-card");card.append(el("h3","",book.title),el("p","muted",[book.author,book.edition].filter(Boolean).join(" · ")));const b=el("button","","Open chapters");b.onclick=()=>openStudySource(book,showQuestionBank);card.append(b);content.append(card)});
 }
 async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="offline-mcq";
