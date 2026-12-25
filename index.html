@@ -1061,7 +1061,49 @@ async function loadAdminUsers(status,container,summary){
 }
 function showAdmin(){setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"));const form=el("div","item");form.append(el("p","muted","Sign in with your Supabase account. Only users assigned the super_admin role can manage content."));const email=el("input");email.type="email";email.placeholder="Admin email";const pass=el("input");pass.type="password";pass.placeholder="Password";const status=el("p","status","");const login=el("button","","Sign in");login.onclick=()=>adminSignIn(email.value,pass.value,status);form.append(el("label","","Email"),email,el("label","","Password"),pass,login,status);content.append(form)}
 async function adminSignIn(email,password,status){message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email,password});if(error){message(status,error.message,true);return}const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");if(roleError||!isAdmin){await db.auth.signOut();message(status,"Access denied. This account is not a super administrator.",true);return}adminUser=data.user;showAdminTools()}
+async function uploadAdminPdf(v){
+ if(!adminUser){message(v.status,"Administrator session is missing. Sign in again.",true);return}
+ const file=v.file;
+ if(!v.title.trim()){message(v.status,"Enter a title for this resource.",true);return}
+ if(!file){message(v.status,"Choose a PDF file first.",true);return}
+ if(file.type!=="application/pdf"&&!file.name.toLowerCase().endsWith(".pdf")){message(v.status,"Only PDF files are accepted.",true);return}
+ if(file.size>6*1024*1024){message(v.status,"This uploader accepts PDFs up to 6 MB. Use a resumable upload for larger files.",true);return}
+ v.button.disabled=true;
+ message(v.status,"Checking administrator permissions...");
+ try{
+  const {data:isAdmin,error:roleError}=await db.rpc("is_super_admin");
+  if(roleError||!isAdmin)throw new Error("Administrator verification failed. Please sign in again.");
+  const safeName=file.name.normalize("NFKD").replace(/[^a-zA-Z0-9._-]+/g,"-").replace(/^-+|-+$/g,"").slice(-120)||"document.pdf";
+  const objectPath="library/"+Date.now()+"-"+safeName;
+  message(v.status,"Uploading PDF to secure storage...");
+  const {error:uploadError}=await db.storage.from("academy-resources").upload(objectPath,file,{contentType:"application/pdf",cacheControl:"3600",upsert:false});
+  if(uploadError)throw uploadError;
+  message(v.status,"File uploaded. Registering it in the Medical Library...");
+  const {data:resource,error:resourceError}=await db.from("resources").insert({chapter_id:null,title:v.title.trim(),resource_type:"pdf",file_url:objectPath,is_published:!!v.published}).select("id").single();
+  if(resourceError){
+   const {error:cleanupError}=await db.storage.from("academy-resources").remove([objectPath]);
+   if(cleanupError)console.error("Uploaded file cleanup failed:",cleanupError);
+   throw new Error("File uploaded, but the library record could not be saved: "+resourceError.message);
+  }
+  message(v.status,"PDF uploaded and registered successfully. Resource ID: "+resource.id);
+  v.title.value="";
+  v.file.value="";
+ }catch(error){message(v.status,error?.message||"PDF upload failed.",true)}
+ finally{v.button.disabled=false}
+}
 async function showAdminTools(){content.replaceChildren();addViewBack(content,showHomeDashboard,"Home");content.append(el("h2","","Admin Dashboard"),el("p","muted","Signed in as "+(adminUser?.email||"administrator")));const logout=el("button","secondary","Sign out");logout.onclick=async()=>{await db.auth.signOut();adminUser=null;showAdmin()};content.append(logout);
+const uploadPanel=el("div","item");
+uploadPanel.append(el("h3","","Upload a PDF resource"));
+uploadPanel.append(el("p","muted","Upload PDF files directly to the private academy-resources Storage bucket. Only verified super administrators can use this section."));
+const resourceTitle=el("input");resourceTitle.type="text";resourceTitle.placeholder="Resource title (e.g. AUA Guidelines 2026)";resourceTitle.maxLength=180;
+const resourceFile=el("input");resourceFile.type="file";resourceFile.accept="application/pdf,.pdf";
+const resourcePublish=el("input");resourcePublish.type="checkbox";resourcePublish.checked=false;
+const resourcePublishLabel=el("label",""," Publish resource immediately");
+const resourceStatus=el("p","status","");
+const uploadButton=el("button","","Upload PDF");uploadButton.type="button";
+uploadButton.onclick=()=>uploadAdminPdf({title:resourceTitle.value,file:resourceFile.files?.[0],published:resourcePublish.checked,status:resourceStatus,button:uploadButton});
+uploadPanel.append(el("label","","Title"),resourceTitle,el("label","","PDF file"),resourceFile,resourcePublishLabel,resourcePublish,uploadButton,resourceStatus);
+content.append(uploadPanel);
 const usersPanel=el("div","item");
 const usersHeading=el("h3","","User Management");
 const usersSummary=el("p","muted","View registered accounts and study activity.");
