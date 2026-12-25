@@ -1108,6 +1108,102 @@ async function showAdmin(){
  };
  aua23ImagePanel.append(aua23ImageFile,aua23ImagePreview,aua23ImageRun,aua23ImageResult);content.insertBefore(aua23ImagePanel,aua23Panel);
 
+
+ // AUA 2024 import — dedicated book/chapter; all imported questions remain unpublished.
+ const aua24Panel=el("section","item");
+ aua24Panel.append(el("h3","","Import AUA 2024 MCQ JSON"),el("p","muted","Select the prepared AUA_2024_MCQ_Import.json. This importer is locked to the AUA 2024 chapter and keeps every question unpublished."));
+ const aua24File=el("input");aua24File.type="file";aua24File.accept=".json,application/json";
+ const aua24Preview=el("p","muted","No AUA 2024 JSON selected.");
+ const aua24Run=el("button","","Validate and import AUA 2024");aua24Run.disabled=true;
+ const aua24Result=el("div","status","");
+ aua24File.onchange=()=>{aua24Run.disabled=!aua24File.files?.length;aua24Preview.textContent=aua24File.files?.[0]?.name||"No AUA 2024 JSON selected.";aua24Result.textContent=""};
+ aua24Run.onclick=async()=>{
+  const selected=aua24File.files?.[0];if(!selected)return;aua24Run.disabled=true;
+  try{
+   message(aua24Result,"Reading and validating AUA 2024 JSON...");
+   const payload=JSON.parse(await selected.text());
+   const expectedBook="215b4fb5-651f-49c1-9813-67bed81d43ed",expectedChapter="7959735c-7fdc-4273-9cd6-477b4ba95ea7",labels=["A","B","C","D","E"];
+   if(payload.book_id!==expectedBook||payload.chapter_id!==expectedChapter||!Number.isInteger(payload.total_questions)||!Array.isArray(payload.questions)||payload.questions.length!==payload.total_questions||payload.total_questions<1)throw new Error("Wrong source/book/chapter or inconsistent question count. No records were written.");
+   const seen=new Set();
+   payload.questions.forEach((q,i)=>{if(q.source_question_number!==i+1||typeof q.question_text!=="string"||!q.question_text.trim()||typeof q.explanation!=="string"||!q.explanation.trim()||!labels.includes(q.correct_label)||!q.options||labels.some(k=>typeof q.options[k]!=="string"||!q.options[k].trim())||q.is_published!==false)throw new Error("Question "+(i+1)+" failed validation (five A–E choices, answer, explanation, and unpublished status required).");if(seen.has(q.source_question_number))throw new Error("Duplicate source question number.");seen.add(q.source_question_number)});
+   const {data:chapter,error:chapterError}=await db.from("chapters").select("id,book_id").eq("id",expectedChapter).maybeSingle();
+   if(chapterError||!chapter||chapter.book_id!==expectedBook)throw new Error("AUA 2024 book/chapter verification failed.");
+   const {data:existing,error:existingError}=await db.from("questions").select("id").eq("chapter_id",expectedChapter).limit(1);
+   if(existingError)throw existingError;if(existing?.length)throw new Error("AUA 2024 chapter already contains questions. Import stopped to prevent duplicates.");
+   message(aua24Result,"Validated "+payload.total_questions+" questions. Saving unpublished records...");
+   const rows=payload.questions.map(q=>({chapter_id:expectedChapter,source_question_number:q.source_question_number,question_text:q.question_text,topic:"AUA 2024 MCQ Review",difficulty:q.difficulty||"moderate",explanation:q.explanation,reference_text:"AUA 2024 MCQ Review — PDF page "+(q.pdf_page??"not specified"),is_published:false,question_type:q.question_type||"single_choice"}));
+   const {data:saved,error:qErr}=await db.from("questions").insert(rows).select("id,source_question_number");
+   if(qErr)throw qErr;if(saved?.length!==payload.total_questions)throw new Error("Question count mismatch; expected "+payload.total_questions+", received "+(saved?.length||0)+".");
+   const idByNumber=new Map(saved.map(q=>[q.source_question_number,q.id]));
+   const choiceRows=[];payload.questions.forEach(q=>labels.forEach((label,i)=>choiceRows.push({question_id:idByNumber.get(q.source_question_number),choice_label:label,choice_text:q.options[label],sort_order:i+1})));
+   const {data:choices,error:cErr}=await db.from("answer_choices").insert(choiceRows).select("id,question_id,choice_label");
+   if(cErr||choices?.length!==payload.total_questions*5){await db.from("questions").delete().in("id",saved.map(q=>q.id));throw cErr||new Error("Choice count mismatch; inserted questions were rolled back.");}
+   const choiceIds=new Map(choices.map(c=>[c.question_id+"|"+c.choice_label,c.id]));
+   const keyRows=payload.questions.map(q=>({question_id:idByNumber.get(q.source_question_number),correct_choice_id:choiceIds.get(idByNumber.get(q.source_question_number)+"|"+q.correct_label),explanation:q.explanation}));
+   const {error:kErr}=await db.from("question_keys").insert(keyRows);
+   if(kErr){await db.from("questions").delete().in("id",saved.map(q=>q.id));throw kErr;}
+   message(aua24Result,"AUA 2024 import complete: "+saved.length+" unpublished questions, "+choices.length+" choices, and "+keyRows.length+" answer keys. Nothing was published.");
+   aua24Preview.textContent="AUA 2024 questions imported; pending review.";
+  }catch(e){message(aua24Result,"AUA 2024 import stopped: "+(e.message||String(e)),true)}
+  aua24Run.disabled=false;
+ };
+ aua24Panel.append(aua24File,aua24Preview,aua24Run,aua24Result);content.append(aua24Panel);
+
+ // Two independent AUA 2024 image-part uploaders. Each ZIP contains aua2024_image_manifest.json.
+ const aua24ImagePanels=[];
+ for(const part of [1,2]){
+  const panel=el("section","item");panel.append(el("h3","","Upload AUA 2024 source images — Part "+part),el("p","muted","Select AUA_2024_Source_Images_Part_"+part+".zip. The manifest maps only genuine question figures to their source question numbers; images are stored privately and linked without publishing questions."));
+  const file=el("input");file.type="file";file.accept=".zip,application/zip";
+  const preview=el("p","muted","No AUA 2024 Part "+part+" ZIP selected.");
+  const run=el("button","","Upload and link AUA 2024 Part "+part+" images");run.disabled=true;
+  const result=el("div","status","");
+  file.onchange=()=>{run.disabled=!file.files?.length;preview.textContent=file.files?.[0]?.name||"No AUA 2024 Part "+part+" ZIP selected.";result.textContent=""};
+  run.onclick=async()=>{
+   const selected=file.files?.[0];if(!selected)return;run.disabled=true;let uploaded=0,linked=0;
+   try{
+    if(!window.JSZip)throw new Error("ZIP reader did not load. Refresh and retry.");
+    message(result,"Reading AUA 2024 Part "+part+"...");
+    const zip=await JSZip.loadAsync(selected);
+    const manifestName=Object.keys(zip.files).find(n=>/aua2024_image_manifest\.json$/i.test(n));
+    if(!manifestName)throw new Error("Missing aua2024_image_manifest.json in this ZIP.");
+    const raw=JSON.parse(await zip.file(manifestName).async("string"));
+    const manifest=Array.isArray(raw)?raw:raw.images;
+    if(!Array.isArray(manifest)||!manifest.length)throw new Error("Image manifest is empty or invalid.");
+    const {data:chapter,error:ce}=await db.from("chapters").select("id,book_id").eq("id","7959735c-7fdc-4273-9cd6-477b4ba95ea7").maybeSingle();
+    if(ce||!chapter||chapter.book_id!=="215b4fb5-651f-49c1-9813-67bed81d43ed")throw new Error("AUA 2024 chapter verification failed.");
+    const {data:questions,error:qe}=await db.from("questions").select("id,source_question_number").eq("chapter_id","7959735c-7fdc-4273-9cd6-477b4ba95ea7");
+    if(qe)throw qe;if(!questions?.length)throw new Error("Import the AUA 2024 JSON questions first.");
+    const idByNumber=new Map(questions.map(q=>[Number(q.source_question_number),q.id]));
+    const items=manifest.map(item=>{
+     if(!Number.isInteger(item.source_question_number)||!idByNumber.has(item.source_question_number)||!Number.isInteger(item.source_page)||typeof item.filename!=="string"||!item.filename.startsWith("images/")||!zip.file(item.filename))throw new Error("Invalid image mapping or missing file: "+(item.filename||"unknown"));
+     return {item,question_id:idByNumber.get(item.source_question_number),storage_path:"aua2024/part"+part+"/"+item.filename.split("/").pop()};
+    });
+    if(new Set(items.map(x=>x.item.filename)).size!==items.length)throw new Error("Duplicate filenames in image manifest.");
+    for(let i=0;i<items.length;i++){
+     const x=items[i],blob=await zip.file(x.item.filename).async("blob"),type=/\.jpe?g$/i.test(x.item.filename)?"image/jpeg":"image/png";
+     message(result,"Uploading Part "+part+" images "+(i+1)+" / "+items.length+"...");
+     const {error:ue}=await db.storage.from("academy-resources").upload(x.storage_path,blob,{contentType:type,upsert:true});
+     if(ue)throw new Error("Upload failed for "+x.item.filename+": "+ue.message);uploaded++;
+    }
+    const orderByQuestion=new Map();
+    for(const x of items){
+     const {data:old,error:oe}=await db.from("question_images").select("id,sort_order").eq("question_id",x.question_id);
+     if(oe)throw oe;if((old||[]).some(v=>v.storage_path===x.storage_path))continue;
+     const order=Math.max(0,...(old||[]).map(v=>Number(v.sort_order)||0))+1;
+     const {error:le}=await db.from("question_images").insert({question_id:x.question_id,storage_bucket:"academy-resources",storage_path:x.storage_path,sort_order:order,source_page:x.item.source_page});
+     if(le)throw new Error("Image uploaded but link failed: "+le.message);linked++;
+    }
+    const {data:verify,error:ve}=await db.from("question_images").select("storage_path").in("question_id",[...new Set(items.map(x=>x.question_id))]);
+    if(ve)throw ve;const paths=new Set((verify||[]).map(x=>x.storage_path));
+    const missing=items.filter(x=>!paths.has(x.storage_path));if(missing.length)throw new Error("Verification found "+missing.length+" missing image links.");
+    message(result,"Part "+part+" complete: "+uploaded+" images uploaded; "+linked+" new question links created and verified.");
+    preview.textContent="AUA 2024 Part "+part+" images processed.";
+   }catch(e){message(result,"AUA 2024 Part "+part+" stopped: "+(e.message||String(e)),true)}
+   run.disabled=false;
+  };
+  panel.append(file,preview,run,result);content.append(panel);aua24ImagePanels.push(panel);
+ }
+
  // AUA 2025 import — separate chapter and source guard; all records remain unpublished.
  const aua25Panel=el("section","item");
  aua25Panel.append(el("h3","","Import AUA 2025 MCQ JSON"),el("p","muted","Select AUA_2025_MCQ_Import.json. This importer is locked to the AUA 2025 chapter and creates unpublished questions, five choices, and answer keys."));
