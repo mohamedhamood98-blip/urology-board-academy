@@ -237,6 +237,12 @@ body.auth-required #content{width:min(100%,560px);margin:auto}
 .student-auth-card{display:flex;flex-direction:column;gap:12px;max-width:480px;margin:0 auto;padding:clamp(18px,4vw,30px);border:1px solid var(--border);border-radius:18px;background:var(--surface)}
 .student-auth-card input{width:100%;min-height:48px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2,var(--surface));color:var(--text);font:inherit}
 .student-auth-card button{width:100%;min-height:46px}
+
+/* AUA 2026 original PDF figures */
+.mcq-source-figure{margin:14px 0 18px;padding:10px;border:1px solid var(--border);border-radius:13px;background:var(--item)}
+.mcq-source-figure canvas{display:block;width:100%;height:auto;max-height:780px;object-fit:contain;border-radius:8px;background:#fff}
+.mcq-source-figure figcaption{margin-top:8px;text-align:center;font-size:12px;color:var(--muted);font-weight:700}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -534,6 +540,48 @@ async function loadPartExam(chapters,partTitle){
  await render();
 }
 
+
+const AUA_PDF_PAGE_BY_QUESTION=Object.freeze({"10":7,"19":14,"23":17,"34":25,"35":26,"47":35,"64":47,"78":56,"80":58,"89":64,"110":78,"113":80,"115":82,"120":86,"138":99,"145":105});
+let auaPdfUrlPromise=null,auaPdfDocumentPromise=null,auaPdfScriptPromise=null;
+async function loadAuaPdfDocument(){
+ if(!window.pdfjsLib){
+  if(!auaPdfScriptPromise)auaPdfScriptPromise=new Promise((resolve,reject)=>{
+   const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
+   script.onload=resolve;script.onerror=()=>reject(new Error("Could not load the PDF viewer library."));document.head.append(script);
+  });
+  await auaPdfScriptPromise;
+ }
+ window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+ if(!auaPdfUrlPromise)auaPdfUrlPromise=(async()=>{
+  const {data,error}=await db.storage.from("academy-resources").createSignedUrl("aua-2026/AUA 2026 refined.pdf/AUA 2026 refined.pdf",3600);
+  if(error||!data?.signedUrl)throw error||new Error("Could not create a secure link to the original AUA PDF.");
+  return data.signedUrl;
+ })();
+ const url=await auaPdfUrlPromise;
+ if(!auaPdfDocumentPromise)auaPdfDocumentPromise=window.pdfjsLib.getDocument({url}).promise;
+ return auaPdfDocumentPromise;
+}
+async function renderAuaOriginalPdfPage(container,questionNumber){
+ const pageNumber=AUA_PDF_PAGE_BY_QUESTION[String(questionNumber)];
+ if(!pageNumber)return;
+ container.className="mcq-source-figure";
+ container.replaceChildren(el("p","muted","Loading original AUA figure..."));
+ try{
+  const pdf=await loadAuaPdfDocument();const page=await pdf.getPage(pageNumber);
+  const base=page.getViewport({scale:1});const availableWidth=Math.max(300,Math.min(container.clientWidth||680,900));
+  const scale=Math.min(1.5,availableWidth/base.width);const viewport=page.getViewport({scale});
+  const canvas=document.createElement("canvas");canvas.setAttribute("aria-label","Original AUA 2026 PDF page "+pageNumber);
+  const dpr=Math.min(window.devicePixelRatio||1,2);canvas.width=Math.floor(viewport.width*dpr);canvas.height=Math.floor(viewport.height*dpr);
+  canvas.style.width="100%";canvas.style.height="auto";
+  const context=canvas.getContext("2d");
+  await page.render({canvasContext:context,viewport,transform:dpr===1?null:[dpr,0,0,dpr,0,0]}).promise;
+  const caption=el("figcaption","","Original source · AUA 2026 PDF · page "+pageNumber);
+  container.replaceChildren(canvas,caption);
+ }catch(error){
+  auaPdfDocumentPromise=null;container.replaceChildren(el("p","muted","Could not display the original figure: "+(error?.message||String(error))));
+ }
+}
+
 async function openPdfResource(resource,status){
  const popup=window.open("about:blank","_blank");
  if(!popup){message(status,"Your browser blocked the PDF window. Allow pop-ups for this site and try again.",true);return}
@@ -724,7 +772,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  addViewBack(content,()=>loadChapters(activeBookId,activeBookTitle||"Question Bank"),"Back to chapters");
  const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
  const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
- const {data:questions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
+ const {data:questions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic,source_question_number").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
  if(error){message(status,error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
  let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;const questionResults=Array(questions.length).fill(null);
@@ -735,15 +783,15 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");searchTool.onclick=()=>{const term=prompt("Search questions in this chapter:");if(!term?.trim())return;const lower=term.trim().toLowerCase();let match=questions.findIndex((item,i)=>i>index&&item.question_text.toLowerCase().includes(lower));if(match<0)match=questions.findIndex(item=>item.question_text.toLowerCase().includes(lower));if(match<0){alert("No matching question found.");return}index=match;render();window.scrollTo({top:0,behavior:"smooth"})};
  const themeTool=el("button","mcq-tool","☾");themeTool.type="button";themeTool.title="Switch day/night mode";themeTool.setAttribute("aria-label","Switch day/night mode");themeTool.onclick=()=>{toggleTheme();themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾"};
  toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,themeTool);toolbar.append(toolActions);
- const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const navigation=el("div","mcq-navigation","");const previous=el("button","secondary","Previous");previous.type="button";const submit=el("button","mcq-submit","Submit answer");submit.type="button";const next=el("button","secondary","Next");next.type="button";navigation.append(previous,submit,next);
- root.replaceChildren(toolbar,root.firstChild,position,stem,choicesBox,bottomCount,feedback,navigation,chapterIndex);
+ const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const sourceFigure=el("figure","mcq-source-figure");sourceFigure.hidden=true;const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const navigation=el("div","mcq-navigation","");const previous=el("button","secondary","Previous");previous.type="button";const submit=el("button","mcq-submit","Submit answer");submit.type="button";const next=el("button","secondary","Next");next.type="button";navigation.append(previous,submit,next);
+ root.replaceChildren(toolbar,root.firstChild,position,stem,sourceFigure,choicesBox,bottomCount,feedback,navigation,chapterIndex);
 
  function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
 
 
  async function render(){
   locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
-  stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
+  stem.textContent=q.question_text;sourceFigure.hidden=!AUA_PDF_PAGE_BY_QUESTION[String(q.source_question_number)];sourceFigure.replaceChildren();if(!sourceFigure.hidden)renderAuaOriginalPdfPage(sourceFigure,q.source_question_number);choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;submit.classList.remove("hidden");previous.disabled=index===0;next.disabled=index===questions.length-1;previous.textContent="Previous";next.textContent="Next";
   const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
