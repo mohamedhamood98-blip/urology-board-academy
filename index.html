@@ -1007,7 +1007,7 @@ async function showAdmin(){
 
  // AUA 2023 source-page image ZIP uploader.
  const aua23ImagePanel=el("section","item");
- aua23ImagePanel.append(el("h3","","Upload AUA 2023 source images"),el("p","muted","Select AUA2023_images_for_UroExpert.zip. Each page image is mapped to the question numbers printed on that PDF page and linked to matching questions in the AUA 2023 chapter."));
+ aua23ImagePanel.append(el("h3","","AUA 2023 — UPLOAD SOURCE IMAGES (SEPARATE STEP)"),el("p","muted","THIS IS THE IMAGE UPLOAD AREA. Select AUA2023_images_for_UroExpert.zip here after importing the AUA 2023 questions. It uploads the 39 source-page images and links them to matching questions. This is separate from the JSON question importer below."));
  const aua23ImageFile=el("input");aua23ImageFile.type="file";aua23ImageFile.accept=".zip,application/zip";
  const aua23ImagePreview=el("p","muted","No AUA 2023 image ZIP selected.");
  const aua23ImageRun=el("button","","Upload and link AUA 2023 images");aua23ImageRun.disabled=true;
@@ -1050,7 +1050,7 @@ async function showAdmin(){
   }catch(e){message(aua23ImageResult,"AUA 2023 image upload stopped: "+(e.message||String(e)),true)}
   aua23ImageRun.disabled=false;
  };
- aua23ImagePanel.append(aua23ImageFile,aua23ImagePreview,aua23ImageRun,aua23ImageResult);content.append(aua23ImagePanel);
+ aua23ImagePanel.append(aua23ImageFile,aua23ImagePreview,aua23ImageRun,aua23ImageResult);content.insertBefore(aua23ImagePanel,aua23Panel);
 
  // AUA 2025 import — separate chapter and source guard; all records remain unpublished.
  const aua25Panel=el("section","item");
