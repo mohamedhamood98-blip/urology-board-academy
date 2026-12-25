@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v51";
+const CACHE_NAME = CACHE_PREFIX + "v52";
 const APP_SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icons/icon.svg"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
