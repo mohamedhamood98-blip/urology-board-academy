@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const root=path.join(__dirname,'..');
+const code=fs.readFileSync(path.join(root,'supabase/functions/uroexpert-ai/index.ts'),'utf8').replace(/^import .*;$/m,'');
+let handle,adminRole=false,seenUser,attempts=[];
+const source={id:'source-1',excerpt:'authorized text',title:'Example source'};
+const rows=[{id:'pending-1',state:'pending',result:{secret:true},sources:[source]},{id:'approved-1',state:'approved',result:{visible:true},sources:[source]}];
+const admin={from(table){return {select(){return this},eq(col,v){if(col==='user_id')seenUser=v;return this},order(){return this},limit(){return Promise.resolve({data:table==='daily_question_activity'?attempts:rows})}}}};
+const sandbox={Deno:{env:{get:()=> 'configured'},serve(fn){handle=fn}},createClient:(url,key,opts)=>opts.global?{auth:{getUser:async()=>({data:{user:{id:'learner-1'}}})},rpc:async()=>({data:adminRole})}:admin,Response,Request,URL,AbortSignal,fetch:()=>{throw Error('unexpected remote call')}};
+vm.createContext(sandbox);vm.runInContext(code,sandbox);
+const run=(s)=>vm.runInContext(s,sandbox);
+const request=(action,token=true,payload={})=>handle(new Request('https://example.test',{method:'POST',headers:token?{Authorization:'Bearer fake'}:{},body:JSON.stringify({action,...payload})}));
+(async()=>{
+ assert.equal((await request('list',false)).status,401);
+ const l=await (await request('list')).json();assert.equal(seenUser,'learner-1');assert.equal(l.jobs[0].result,undefined);assert.equal(l.jobs[0].sources,undefined);assert.equal(l.jobs[1].result.visible,true);assert.equal(l.jobs[1].sources[0].excerpt,undefined);
+ assert.equal((await request('review_list')).status,403);
+ assert.equal((await request('reference_add')).status,403);
+ assert.equal((await request('explain',true,{question_id:'a3ea2ed3-ee67-4142-8fd0-62fa406d4114'})).status,403);
+ assert.throws(()=>run('validateOutput({sections:[{heading:"h",body:"b",source_ids:["fake"]}],practice:[]}, "explain", [{id:"real"}])'),/Unverified citations/);
+ assert.throws(()=>run('validateOutput({sections:[],practice:[{stem:"q",options:["a","a","c","d"],correct_index:0,explanation:"x",source_ids:["real"]}]}, "practice", [{id:"real"}])'),/Invalid practice/);
+ assert.equal(run('validateOutput({sections:Array.from({length:3},()=>({heading:"h",body:"b",source_ids:["real"]})),practice:[]},"explain",[{id:"real"}]).sections.length'),3);
+ const sql=fs.readFileSync(path.join(root,'supabase/migrations/202612260001_uroexpert_ai.sql'),'utf8');assert.equal((sql.match(/enable row level security/g)||[]).length,3);assert.match(sql,/pg_advisory_xact_lock/);
+ console.log('PASS: authentication, learner ownership filter, pending material hidden, approved excerpt minimized, reviewer role, answer-before-AI, citations, practice validation and SQL safeguards (mocked)');
+})().catch(e=>{console.error(e);process.exitCode=1});

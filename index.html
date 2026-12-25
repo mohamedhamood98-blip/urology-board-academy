@@ -369,6 +369,25 @@ footer{font-size:13px;color:var(--muted)}
 body.dark .chapter-list .chapter-row-clickable{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text)!important}
 body.dark .chapter-only-percent{color:var(--accent)}
 @media (max-width:600px){#content[data-view="book-chapters"]{padding:14px 12px;border-radius:16px}.part-heading{padding:13px 12px}.part-heading-title{font-size:16px}.chapter-list{padding:6px}.chapter-list .chapter-row-clickable{padding:12px!important}.chapter-list .chapter-row-clickable .chapter-title{font-size:15px!important}}
+
+.ai-view{max-width:960px;margin:auto;display:grid;gap:14px}
+.ai-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ai-language{width:auto;min-width:112px;margin:0}
+.ai-warning{background:var(--soft);border:1px solid var(--border);border-radius:12px;padding:14px;color:var(--text);font-size:14px}
+.ai-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.ai-card,.ai-job,.ai-section{background:var(--surface);border:1px solid var(--border);border-radius:15px;padding:16px;min-width:0}
+.ai-card h3,.ai-job h4,.ai-section h4{margin:0 0 9px}
+.ai-card button{margin:6px 5px 0 0}
+.ai-job,.ai-section,.ai-sources{margin:12px 0}
+.ai-text,.ai-excerpt{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.ai-source,.ai-plan{border-top:1px solid var(--border);padding:10px 0}
+.ai-source a{color:var(--accent);overflow-wrap:anywhere}
+.ai-options{display:grid;gap:8px}.ai-options button{text-align:start;margin:0}
+.ai-correct{outline:2px solid #21a378}.ai-incorrect{outline:2px solid #dc974e}
+.ai-check{display:flex;align-items:flex-start;gap:8px;margin:10px 0}
+.ai-check input{width:auto;margin:4px 0 0;flex:none}
+.ai-view[dir=rtl] .ai-top{text-align:right}
+@media(max-width:650px){.ai-grid{grid-template-columns:1fr}.ai-card{padding:13px}.ai-top{flex-wrap:wrap}}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -386,6 +405,7 @@ body.dark .chapter-only-percent{color:var(--accent)}
  <button class="secondary" type="button" onclick="menuAction(showLibrary)">Medical Library</button>
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
+ <button class="secondary" type="button" onclick="menuAction(showAITutor)">UroExpert AI</button>
  <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
  <button class="secondary" type="button" onclick="menuAction(showSettings)">Settings</button>
  <button class="secondary" type="button" onclick="menuAction(showBookmarkedQuestions)">★ Bookmarked Questions</button>
@@ -1166,7 +1186,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
   if(!choices?.length){message(feedback,"No answer choices are available for this question.",true);feedback.classList.remove("hidden");return}
   const group=el("div","");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
-  async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(renderId!==renderVersion||!root.isConnected)return false;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
+  async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(renderId!==renderVersion||!root.isConnected)return false;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}const tutor=el("button","secondary","UroExpert AI · Explain & practice");tutor.type="button";tutor.onclick=()=>showAITutor(q.id,()=>loadChapterQuestions(chapterId,title,q.id,returnAction));feedback.append(tutor);feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
   const previouslySaved=savedAnswers.get(q.id);if(previouslySaved){const savedRadio=group.querySelector('input[value="'+previouslySaved.selected_choice_id+'"]');if(savedRadio){savedRadio.checked=true;locked=true;await displayCheckedAnswer(previouslySaved.selected_choice_id)}else savedAnswers.delete(q.id)}
   submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
    locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
@@ -1180,6 +1200,117 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  }
  await render();
 }
+const AI_COPY={
+ en:{title:"UroExpert AI",subtitle:"Study with reviewed explanations, original practice and personalized revision.",warning:"Educational use only. Not a clinical decision tool or a substitute for clinical judgment. AI-generated medical material is released only after scientific review.",lang:"Language",explain:"Explain this answered question",practice:"Create original practice questions",plan:"My revision plan",search:"Search authorized references",query:"Enter a study topic (no patient information)",requests:"My reviewed content",refresh:"Refresh",pending:"Awaiting scientific review",generating:"Generating draft",approved:"Scientifically reviewed",rejected:"Not approved",failed:"Generation failed",send:"Submit for scientific review",loading:"Working…",empty:"Nothing here yet.",noQuestion:"Open an answered MCQ and choose UroExpert AI to request an explanation or related practice.",sample:"Based on latest recorded answers, not a clinical assessment.",noPlan:"Answer more questions to identify your study priorities.",noSources:"No relevant reviewed reference found.",source:"Sources and publication dates",reviewed:"Reviewed",noNet:"AI requires an internet connection.",signin:"Sign in to use UroExpert AI.",notReady:"AI backend is not available yet. Contact the administrator.",review:"Scientific review",references:"Add reviewed reference",confirm:"I verified the excerpt, publication date and permission to use it.",reviewConfirm:"I verified medical accuracy, dates, citations and answer options.",note:"Scientific review note",approve:"Approve and release",reject:"Reject",titleField:"Reference title",urlField:"Original source HTTPS URL",dateField:"Publication date",excerptField:"Authorized excerpt (not a whole book)",rightsField:"Permission or license basis",save:"Add authorized reference",back:"Back",none:"No pending requests.",correct:"Correct answer",check:"Check answer"},
+ ar:{title:"UroExpert AI",subtitle:"شرح طبي مراجع وأسئلة أصلية وخطة مراجعة شخصية.",warning:"للتعليم فقط، وليس لاتخاذ قرارات علاجية مستقلة أو بديلاً عن التقييم السريري. لا تُعرض المواد الطبية المولدة قبل المراجعة العلمية.",lang:"اللغة",explain:"شرح السؤال الذي أُجيب عنه",practice:"إنشاء أسئلة تدريبية أصلية",plan:"خطة المراجعة الخاصة بي",search:"البحث الدلالي في المراجع المصرح بها",query:"اكتب موضوعاً دراسياً دون بيانات مرضى",requests:"المحتوى المراجع الخاص بي",refresh:"تحديث",pending:"بانتظار المراجعة العلمية",generating:"جارٍ إنشاء المسودة",approved:"تمت المراجعة العلمية",rejected:"لم يُعتمد",failed:"تعذر الإنشاء",send:"إرسال للمراجعة العلمية",loading:"جارٍ العمل…",empty:"لا يوجد محتوى بعد.",noQuestion:"افتح سؤالاً أجبت عنه ثم اختر UroExpert AI لطلب الشرح أو التدريب.",sample:"استناداً إلى أحدث الإجابات المسجلة، وليس تقييماً سريرياً.",noPlan:"أجب عن المزيد من الأسئلة لتحديد نقاط الضعف.",noSources:"لا يوجد مرجع مراجع ذو صلة.",source:"المصادر وتواريخ النشر",reviewed:"تاريخ المراجعة",noNet:"الذكاء الاصطناعي يتطلب اتصالاً بالإنترنت.",signin:"سجل الدخول لاستخدام UroExpert AI.",notReady:"خدمة الذكاء الاصطناعي غير متاحة بعد. تواصل مع الإدارة.",review:"المراجعة العلمية",references:"إضافة مرجع مراجع",confirm:"تحققت من المقتطف وتاريخ نشره والإذن باستخدامه.",reviewConfirm:"تحققت من الدقة الطبية والتواريخ والمصادر وخيارات الإجابة.",note:"ملاحظات المراجعة العلمية",approve:"اعتماد وإتاحة المحتوى",reject:"رفض",titleField:"عنوان المرجع",urlField:"رابط المصدر الأصلي HTTPS",dateField:"تاريخ النشر",excerptField:"المقتطف المصرح باستخدامه (ليس كتاباً كاملاً)",rightsField:"أساس الإذن أو الترخيص",save:"إضافة المرجع المصرح به",back:"رجوع",none:"لا توجد طلبات قيد المراجعة.",correct:"الإجابة الصحيحة",check:"تحقق من الإجابة"}
+};
+async function aiCall(action,payload={}){
+ const {data,error}=await db.functions.invoke("uroexpert-ai",{body:{action,...payload}});
+ if(error){
+  let detail;try{detail=await error.context?.json()}catch(_){}
+  throw new Error(detail?.error||"AI backend is not available. Please try again or contact the administrator.");
+ }
+ if(data?.error)throw new Error(data.error);return data||{};
+}
+function renderAISources(parent,sources,t,withExcerpt=false){
+ if(!sources?.length)return;
+ const list=el("section","ai-sources");list.append(el("h4","",t.source));
+ sources.forEach((source,i)=>{
+  const row=el("div","ai-source"),title=el("strong","",String(i+1)+". "+source.title);
+  try{const u=new URL(source.source_url);if(u.protocol==="https:"){const link=el("a","",title.textContent);link.href=u.href;link.rel="noopener noreferrer";link.target="_blank";row.append(link)}else row.append(title)}catch(_){row.append(title)}
+  row.append(el("p","muted",String(source.publication_date||"—")+" · "+t.reviewed+": "+String(source.reviewed_at||"").slice(0,10)));
+  if(withExcerpt&&source.excerpt)row.append(el("p","ai-excerpt",source.excerpt));
+  list.append(row);
+ });parent.append(list);
+}
+function renderAIResult(parent,job,t,reviewMode=false){
+ const sources=job.sources||[],findIds=ids=>(ids||[]).map(id=>sources.findIndex(s=>s.id===id)+1).filter(n=>n>0).map(n=>"["+n+"]").join(" ");
+ const data=job.result||{};
+ for(const section of data.sections||[]){
+  const box=el("section","ai-section");box.append(el("h4","",section.heading),el("p","ai-text",section.body+" "+findIds(section.source_ids)));parent.append(box);
+ }
+ for(const [i,q] of (data.practice||[]).entries()){
+  const box=el("section","ai-section");box.append(el("h4","",q.stem));
+  const opts=el("div","ai-options"),feedback=el("p","ai-text","");
+  for(const [j,choice] of q.options.entries()){
+   const b=el("button","secondary",String.fromCharCode(65+j)+". "+choice);b.type="button";
+   b.onclick=()=>{opts.querySelectorAll("button").forEach(x=>x.disabled=true);feedback.textContent=t.correct+": "+q.options[q.correct_index]+" — "+q.explanation+" "+findIds(q.source_ids);b.classList.add(j===q.correct_index?"ai-correct":"ai-incorrect")};opts.append(b);
+  }
+  box.append(opts,feedback);
+  if(reviewMode)feedback.textContent=t.correct+": "+q.options[q.correct_index]+" — "+q.explanation+" "+findIds(q.source_ids);
+  parent.append(box);
+ }
+ renderAISources(parent,sources,t,reviewMode);
+}
+async function showAITutor(questionId=null,back=showHomeDashboard){
+ const validQuestion=typeof questionId==="string"?questionId:null;
+ let locale="en";try{locale=localStorage.getItem("uba_ai_locale")==="ar"?"ar":"en"}catch(_){}
+ function draw(){
+  const t=AI_COPY[locale];leaveStudyArea();hideCurrentBookmark();content.dataset.view="ai-tutor";content.replaceChildren();
+  const view=el("div","ai-view");view.dir=locale==="ar"?"rtl":"ltr";content.append(view);addViewBack(view,back,t.back);
+  const top=el("div","ai-top"),heading=el("div");heading.append(el("h2","",t.title),el("p","muted",t.subtitle));
+  const language=el("select","ai-language");language.setAttribute("aria-label",t.lang);for(const [value,text] of [["en","English"],["ar","العربية"]]){const opt=el("option","",text);opt.value=value;language.append(opt)}language.value=locale;
+  language.onchange=()=>{locale=language.value;try{localStorage.setItem("uba_ai_locale",locale)}catch(_){}draw()};top.append(heading,language);view.append(top,el("p","ai-warning",t.warning));
+  const status=el("p","status","");status.setAttribute("role","status");view.append(status);
+  if(!navigator.onLine){status.textContent=t.noNet;return}
+  (async()=>{
+   try{
+    const user=await getVerifiedStudent();if(!view.isConnected)return;
+    if(!user){status.textContent=t.signin;const login=el("button","","Sign in");login.onclick=()=>showStudentLogin(()=>showAITutor(validQuestion,back));view.append(login);return}
+    status.textContent="";
+    const cards=el("div","ai-grid");view.append(cards);
+    const requestCard=el("section","ai-card");requestCard.append(el("h3","",t.explain),el("p","muted",validQuestion?t.send:t.noQuestion));cards.append(requestCard);
+    if(validQuestion){
+     for(const [kind,label] of [["explain",t.explain],["practice",t.practice]]){
+      const btn=el("button","",label);btn.onclick=async()=>{btn.disabled=true;status.textContent=t.loading;try{await aiCall(kind,{question_id:validQuestion,locale});status.textContent=t.pending;await refreshJobs()}catch(e){message(status,e.message,true)}finally{btn.disabled=false}};requestCard.append(btn);
+     }
+    }
+    const planCard=el("section","ai-card");planCard.append(el("h3","",t.plan),el("p","muted",t.sample));
+    const planBtn=el("button","secondary",t.plan),planResult=el("div");planCard.append(planBtn,planResult);cards.append(planCard);
+    planBtn.onclick=async()=>{planBtn.disabled=true;planResult.textContent=t.loading;try{
+     const data=await aiCall("plan");planResult.replaceChildren();
+     if(!data.topics?.length){planResult.textContent=t.noPlan;return}
+     const priorities=data.topics.filter(x=>x.wrong>0);
+     if(!priorities.length){planResult.append(el("p","muted",locale==="ar"?"استمر في حل أسئلة متنوعة؛ لا توجد أخطاء في العينة الحالية.":"Continue mixed practice; no errors were recorded in this sample."));return}
+     planResult.append(el("p","muted",(locale==="ar"?"العينة: ":"Sample: ")+data.sample+(locale==="ar"?" أسئلة":" questions")));
+     priorities.forEach((topic,i)=>{const box=el("div","ai-plan");box.append(el("strong","",topic.topic),el("p","muted",locale==="ar"?"أخطاء "+topic.wrong+"/"+topic.total+" · راجع المفاهيم ثم حل 10 أسئلة في اليوم "+(i+1):topic.wrong+"/"+topic.total+" incorrect · Review concepts, then practice 10 questions on day "+(i+1)));planResult.append(box)});
+    }catch(e){planResult.textContent=e.message}finally{planBtn.disabled=false}};
+    const searchCard=el("section","ai-card");searchCard.append(el("h3","",t.search));const query=el("input");query.type="search";query.placeholder=t.query;query.maxLength=240;query.setAttribute("aria-label",t.query);const searchBtn=el("button","",t.search),searchResult=el("div");searchCard.append(query,searchBtn,searchResult);view.append(searchCard);
+    searchBtn.onclick=async()=>{if(query.value.trim().length<3)return;searchBtn.disabled=true;searchResult.textContent=t.loading;try{const r=await aiCall("search",{query:query.value.trim(),locale});searchResult.replaceChildren();if(!r.sources?.length)searchResult.textContent=t.noSources;else renderAISources(searchResult,r.sources,t,true)}catch(e){searchResult.textContent=e.message}finally{searchBtn.disabled=false}};
+    const jobsCard=el("section","ai-card");const reload=el("button","secondary",t.refresh),jobList=el("div");jobsCard.append(el("h3","",t.requests),reload,jobList);view.append(jobsCard);
+    async function refreshJobs(){reload.disabled=true;jobList.textContent=t.loading;try{const r=await aiCall("list");if(!view.isConnected)return;jobList.replaceChildren();if(!r.jobs?.length)jobList.textContent=t.empty;
+     for(const job of r.jobs||[]){const row=el("section","ai-job");row.append(el("h4","",job.kind==="explain"?t.explain:t.practice),el("p","muted",(t[job.state]||job.state)+" · "+String(job.created_at||"").slice(0,10)));
+      if(job.state==="approved"){row.append(el("p","muted",t.reviewed+": "+String(job.reviewed_at||"").slice(0,10)));renderAIResult(row,job,t)}
+      if(job.state==="rejected"&&job.review_note)row.append(el("p","ai-text",job.review_note));jobList.append(row);
+     }
+    }catch(e){jobList.textContent=t.notReady}finally{reload.disabled=false}}
+    reload.onclick=refreshJobs;refreshJobs();
+    const {data:isAdmin}=await db.rpc("is_super_admin");
+    if(isAdmin===true&&view.isConnected)renderAIAdmin(view,t,locale);
+   }catch(e){if(view.isConnected)message(status,e.message,true)}
+  })();
+ }
+ draw();
+}
+function renderAIAdmin(view,t,locale){
+ const admin=el("section","ai-card");admin.append(el("h3","",t.review));
+ const refresh=el("button","secondary",t.refresh),queue=el("div");admin.append(refresh,queue);view.append(admin);
+ async function loadQueue(){
+  refresh.disabled=true;queue.textContent=t.loading;try{const r=await aiCall("review_list");queue.replaceChildren();if(!r.jobs?.length)queue.textContent=t.none;
+   for(const job of r.jobs||[]){const box=el("section","ai-job");box.append(el("h4","",job.kind==="explain"?t.explain:t.practice));renderAIResult(box,job,t,true);
+    const note=el("textarea");note.placeholder=t.note;note.setAttribute("aria-label",t.note);note.maxLength=1500;
+    const label=el("label","ai-check"),check=el("input");check.type="checkbox";label.append(check,document.createTextNode(t.reviewConfirm));box.append(note,label);
+    for(const [approve,text] of [[true,t.approve],[false,t.reject]]){const b=el("button",approve?"":"secondary",text);b.onclick=async()=>{if(!check.checked||note.value.trim().length<10){alert(t.reviewConfirm+" / "+t.note);return}b.disabled=true;try{await aiCall("review",{id:job.id,approve,note:note.value,reviewed:true});await loadQueue()}catch(e){alert(e.message);b.disabled=false}};box.append(b)}queue.append(box);
+   }
+  }catch(e){queue.textContent=e.message}finally{refresh.disabled=false}
+ }
+ refresh.onclick=loadQueue;
+ const ref=el("section","ai-card");ref.append(el("h3","",t.references));
+ const fields={};for(const [key,label,type,max] of [["title",t.titleField,"text",240],["source_url",t.urlField,"url",1000],["publication_date",t.dateField,"date",10],["excerpt",t.excerptField,"textarea",10000],["authorization_note",t.rightsField,"textarea",1000]]){const lab=el("label","",label),input=el(type==="textarea"?"textarea":"input");if(type!=="textarea")input.type=type;input.maxLength=max;input.setAttribute("aria-label",label);fields[key]=input;ref.append(lab,input)}
+ const lab=el("label","ai-check"),check=el("input");check.type="checkbox";lab.append(check,document.createTextNode(t.confirm));const save=el("button","",t.save),status=el("p","status","");ref.append(lab,save,status);view.append(ref);
+ save.onclick=async()=>{if(!check.checked){status.textContent=t.confirm;return}save.disabled=true;status.textContent=t.loading;try{const body=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));await aiCall("reference_add",{...body,reviewed:true});status.textContent=t.approved;for(const input of Object.values(fields))input.value="";check.checked=false}catch(e){status.textContent=e.message}finally{save.disabled=false}};
+}
+
 async function showAdmin(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
