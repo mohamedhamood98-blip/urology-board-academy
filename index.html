@@ -925,6 +925,94 @@ async function showAdmin(){
   imageRun.disabled=false;
  };
  imagePanel.append(imageFile,imagePreview,imageRun,imageResult);content.append(imagePanel);
+
+ // AUA 2025 import — separate chapter and source guard; all records remain unpublished.
+ const aua25Panel=el("section","item");
+ aua25Panel.append(el("h3","","Import AUA 2025 MCQ JSON"),el("p","muted","Select AUA_2025_MCQ_Import.json. This importer is locked to the AUA 2025 chapter and creates unpublished questions, five choices, and answer keys."));
+ const aua25File=el("input");aua25File.type="file";aua25File.accept=".json,application/json";aua25File.required=true;
+ const aua25Preview=el("p","muted","No AUA 2025 JSON selected.");const aua25Run=el("button","","Validate and import AUA 2025");aua25Run.disabled=true;const aua25Result=el("div","status","");
+ aua25File.onchange=()=>{aua25Run.disabled=!aua25File.files?.length;aua25Preview.textContent=aua25File.files?.[0]?.name||"No AUA 2025 JSON selected.";aua25Result.textContent=""};
+ aua25Run.onclick=async()=>{
+  const selected=aua25File.files?.[0];if(!selected)return;aua25Run.disabled=true;
+  try{
+   message(aua25Result,"Reading and validating AUA 2025 JSON...");
+   const payload=JSON.parse(await selected.text());
+   const expectedBook="087b5523-a333-4e7a-844d-fa50333540c5",expectedChapter="dd55bc75-080b-4cf1-a19d-8e478c908169",labels=["A","B","C","D","E"];
+   if(payload.book_id!==expectedBook||payload.chapter_id!==expectedChapter||payload.total_questions!==150||!Array.isArray(payload.questions)||payload.questions.length!==150)throw new Error("Wrong source, book, chapter, or question count. Expected the prepared AUA 2025 set of 150 questions.");
+   const seen=new Set();
+   payload.questions.forEach((q,i)=>{if(q.source_question_number!==i+1||!q.question_text||!q.explanation||!labels.includes(q.correct_label)||!q.options||labels.some(k=>typeof q.options[k]!=="string"||!q.options[k].trim())||q.is_published!==false)throw new Error("Question "+(i+1)+" failed validation. No records were written.");if(seen.has(q.source_question_number))throw new Error("Duplicate source question number.");seen.add(q.source_question_number)});
+   const {data:existing,error:existingError}=await db.from("questions").select("id").eq("chapter_id",expectedChapter).limit(1);
+   if(existingError)throw existingError;if(existing?.length)throw new Error("AUA 2025 chapter already contains questions. Import stopped to prevent duplicates.");
+   message(aua25Result,"Validated 150 questions. Saving questions...");
+   const questionRows=payload.questions.map(q=>({chapter_id:expectedChapter,source_question_number:q.source_question_number,question_text:q.question_text,topic:"AUA 2025 MCQ Review",difficulty:q.difficulty||"moderate",explanation:q.explanation,reference_text:"AUA 2025 MCQ Review — PDF page "+q.pdf_page,is_published:false,question_type:q.question_type||"single_choice"}));
+   const {data:saved,error:qErr}=await db.from("questions").insert(questionRows).select("id,source_question_number");
+   if(qErr)throw qErr;if(saved?.length!==150)throw new Error("Question count mismatch; expected 150, received "+(saved?.length||0)+".");
+   const idByNumber=new Map(saved.map(q=>[q.source_question_number,q.id]));
+   const choiceRows=[];payload.questions.forEach(q=>labels.forEach((label,i)=>choiceRows.push({question_id:idByNumber.get(q.source_question_number),choice_label:label,choice_text:q.options[label],sort_order:i+1})));
+   const {data:choices,error:cErr}=await db.from("answer_choices").insert(choiceRows).select("id,question_id,choice_label");
+   if(cErr||choices?.length!==750){await db.from("questions").delete().in("id",saved.map(q=>q.id));throw cErr||new Error("Choice count mismatch; newly inserted questions were rolled back.");}
+   const choiceIds=new Map(choices.map(c=>[c.question_id+"|"+c.choice_label,c.id]));
+   const keyRows=payload.questions.map(q=>({question_id:idByNumber.get(q.source_question_number),correct_choice_id:choiceIds.get(idByNumber.get(q.source_question_number)+"|"+q.correct_label),explanation:q.explanation}));
+   const {error:kErr}=await db.from("question_keys").insert(keyRows);
+   if(kErr){await db.from("questions").delete().in("id",saved.map(q=>q.id));throw kErr;}
+   const {count:qCount,error:vErr}=await db.from("questions").select("id",{count:"exact",head:true}).eq("chapter_id",expectedChapter);
+   if(vErr)throw vErr;
+   message(aua25Result,"AUA 2025 import complete: "+qCount+" questions, 750 choices, 150 answer keys. All remain unpublished pending clinical verification.");
+   aua25Preview.textContent="AUA 2025 JSON imported successfully.";
+  }catch(e){message(aua25Result,"AUA 2025 import stopped: "+(e.message||String(e)),true)}
+  aua25Run.disabled=false;
+ };
+ aua25Panel.append(aua25File,aua25Preview,aua25Run,aua25Result);content.append(aua25Panel);
+
+ // AUA 2025 source-image ZIP importer. Manifest maps images by source question number.
+ const aua25ImagesPanel=el("section","item");
+ aua25ImagesPanel.append(el("h3","","Import AUA 2025 original images"),el("p","muted","Upload AUA_2025_Source_Images.zip after importing the JSON. The manifest maps each image to its AUA 2025 question number. Images are stored privately and linked without publishing questions."));
+ const aua25ImagesFile=el("input");aua25ImagesFile.type="file";aua25ImagesFile.accept=".zip,application/zip";
+ const aua25ImagesPreview=el("p","muted","No AUA 2025 image ZIP selected.");const aua25ImagesRun=el("button","","Upload and link AUA 2025 images");aua25ImagesRun.disabled=true;const aua25ImagesResult=el("div","status","");
+ aua25ImagesFile.onchange=()=>{aua25ImagesRun.disabled=!aua25ImagesFile.files?.length;aua25ImagesPreview.textContent=aua25ImagesFile.files?.[0]?.name||"No AUA 2025 image ZIP selected.";aua25ImagesResult.textContent=""};
+ aua25ImagesRun.onclick=async()=>{
+  const selected=aua25ImagesFile.files?.[0];if(!selected)return;aua25ImagesRun.disabled=true;
+  try{
+   if(!window.JSZip)throw new Error("ZIP reader did not load. Refresh the page and try again.");
+   message(aua25ImagesResult,"Reading AUA 2025 image ZIP...");
+   const zip=await JSZip.loadAsync(selected),entry=zip.file("aua2025_image_manifest.json");
+   if(!entry)throw new Error("Missing aua2025_image_manifest.json.");
+   const manifest=JSON.parse(await entry.async("string"));
+   if(manifest.source!=="AUA 2025 PDF"||!Array.isArray(manifest.images)||manifest.images.length!==55||manifest.image_count!==55)throw new Error("Invalid AUA 2025 image manifest; expected 55 images.");
+   const {data:questions,error:qErr}=await db.from("questions").select("id,source_question_number").eq("chapter_id","dd55bc75-080b-4cf1-a19d-8e478c908169");
+   if(qErr)throw qErr;if(questions?.length!==150)throw new Error("Import the 150 AUA 2025 questions first; found "+(questions?.length||0)+".");
+   const idByNumber=new Map(questions.map(q=>[Number(q.source_question_number),q.id]));
+   const perQuestion=new Map(),seen=new Set(),items=[];
+   for(const item of manifest.images){
+    if(!Number.isInteger(item.source_question_number)||!idByNumber.has(item.source_question_number)||typeof item.filename!=="string"||!item.filename.startsWith("images/")||!zip.file(item.filename)||!Number.isInteger(item.source_page))throw new Error("Invalid or missing image/question mapping: "+(item.filename||"unknown image"));
+    if(seen.has(item.filename))throw new Error("Duplicate image filename in manifest: "+item.filename);seen.add(item.filename);
+    const qid=idByNumber.get(item.source_question_number),order=(perQuestion.get(qid)||0)+1;perQuestion.set(qid,order);
+    const base=item.filename.split("/").pop(),storagePath="aua2025/"+base;
+    items.push({item,question_id:qid,sort_order:order,storage_path:storagePath});
+   }
+   let uploaded=0,linked=0;
+   for(let i=0;i<items.length;i++){
+    const x=items[i];message(aua25ImagesResult,"Uploading AUA 2025 images "+(i+1)+" / "+items.length+"...");
+    const blob=await zip.file(x.item.filename).async("blob"),type=/\.jpe?g$/i.test(x.item.filename)?"image/jpeg":"image/png";
+    const {error:uErr}=await db.storage.from("academy-resources").upload(x.storage_path,blob,{contentType:type,upsert:true});
+    if(uErr)throw new Error("Upload failed for "+x.item.filename+": "+uErr.message);uploaded++;
+   }
+   for(const x of items){
+    const {data:old,error:oldErr}=await db.from("question_images").select("id").eq("question_id",x.question_id).eq("storage_path",x.storage_path).limit(1);
+    if(oldErr)throw oldErr;if(old?.length)continue;
+    const {error:lErr}=await db.from("question_images").insert({question_id:x.question_id,storage_bucket:"academy-resources",storage_path:x.storage_path,sort_order:x.sort_order,source_page:x.item.source_page});
+    if(lErr)throw new Error("Images uploaded, but linking failed for "+x.storage_path+": "+lErr.message);linked++;
+   }
+   const {data:verify,error:verifyErr}=await db.from("question_images").select("storage_path").in("question_id",[...new Set(items.map(x=>x.question_id))]);
+   if(verifyErr)throw verifyErr;const linkedPaths=new Set((verify||[]).map(x=>x.storage_path));
+   const missing=items.filter(x=>!linkedPaths.has(x.storage_path));if(missing.length)throw new Error("Verification found "+missing.length+" missing image links.");
+   message(aua25ImagesResult,"Completed: "+uploaded+" AUA 2025 images uploaded; "+linked+" new links added; all "+items.length+" manifest links verified.");
+   aua25ImagesPreview.textContent="AUA 2025 images processed successfully.";
+  }catch(e){message(aua25ImagesResult,"AUA 2025 image import stopped: "+(e.message||String(e)),true)}
+  aua25ImagesRun.disabled=false;
+ };
+ aua25ImagesPanel.append(aua25ImagesFile,aua25ImagesPreview,aua25ImagesRun,aua25ImagesResult);content.append(aua25ImagesPanel);
+
  const signout=el("button","secondary","Sign out");signout.onclick=async()=>{await db.auth.signOut();adminUser=null;showHomeDashboard()};content.append(signout);
 }
 
