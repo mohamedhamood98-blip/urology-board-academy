@@ -193,6 +193,9 @@ body.dark .mcq-index-number.current{background:#2864e8;border-color:#2864e8;colo
 .mcq-tool-review{background:#eaf1ff;color:#2458b8;border-color:#c8d8ff}
 .mcq-question-position{display:flex;justify-content:space-between;gap:10px;align-items:center;margin:7px 0 0;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--text);font-variant-numeric:tabular-nums}
 .mcq-question-position .muted{font-weight:600}
+.mcq-position-number{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border-radius:10px;background:var(--soft);border:1px solid var(--border);font-weight:850;color:var(--text)}
+.mcq-bottom-count{margin:14px 0 4px;text-align:center;font-size:12px;font-weight:800;letter-spacing:.04em;color:var(--muted);font-variant-numeric:tabular-nums}
+body.dark .mcq-position-number{background:#202d39;border-color:#354452;color:#dce6f2}
 body.dark .mcq-tool-score{background:#17392e;color:#a9e4c9;border-color:#285b48}
 body.dark .mcq-tool-review{background:#1d3155;color:#c5d8ff;border-color:#344f7c}
 body.mcq-focus-mode .mcq-utility-bar,body.mcq-focus-mode .mcq-question-position{display:flex!important}
@@ -700,10 +703,10 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  if(error){message(status,error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
  let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;
- const position=el("p","muted","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
- root.replaceChildren(root.firstChild,position,stem,choicesBox,feedback,submit,next);
+ const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
+ root.replaceChildren(root.firstChild,position,stem,choicesBox,bottomCount,feedback,submit,next);
  async function render(){
-  locked=false;const q=questions[index];position.textContent="Question "+(index+1)+" of "+questions.length;
+  locked=false;const q=questions[index];position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;
   stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;next.classList.add("hidden");submit.classList.remove("hidden");
   const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
