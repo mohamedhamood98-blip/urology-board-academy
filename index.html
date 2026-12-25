@@ -491,7 +491,6 @@ async function loadPartExam(chapters,partTitle){
  const back=el("button","secondary","Exit exam");back.onclick=()=>showHomeDashboard();
  nav.append(submit,next);next.classList.add("hidden");
  root.append(heading,info,progress,qline,options,status,nav,back);content.replaceChildren(root);
- function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
 
  async function render(){
   locked=false;const q=selected[index];fill.style.width=((index+1)/selected.length*100)+"%";
@@ -731,6 +730,8 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,themeTool);toolbar.append(toolActions);
  const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"),el("span","mcq-index-free","Free navigation"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
  root.replaceChildren(toolbar,root.firstChild,position,stem,choicesBox,chapterIndex,bottomCount,feedback,submit,next);
+
+ function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
 
  function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
 
