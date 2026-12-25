@@ -639,3 +639,15 @@ async function loadChapters(bookId,title){
  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title),stats.progress,stats.tracking,()=>loadChapters(bookId,title));content.append(ui.search,ui.count,ui.list);
  const back=el("button","secondary","Back");back.onclick=()=>chapterListBack();content.append(back);
 }
+
+// Load the published medical library as soon as the app opens.
+showLibrary().catch(error=>{
+ const panel=document.getElementById("content");
+ if(panel){
+  panel.replaceChildren();
+  const heading=document.createElement("h2");heading.textContent="Medical Library";
+  const status=document.createElement("p");status.className="status";status.textContent="The library could not be loaded: "+(error?.message||String(error));
+  const retry=document.createElement("button");retry.type="button";retry.textContent="Retry loading library";retry.onclick=()=>showLibrary().catch(e=>{status.textContent="The library could not be loaded: "+(e?.message||String(e))});
+  panel.append(heading,status,retry);
+ }
+});
