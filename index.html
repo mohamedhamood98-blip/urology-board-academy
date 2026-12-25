@@ -14,6 +14,7 @@
 
 <title>Urology Board Academy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6fa;color:#172b4d}
 header{background:#102a43;color:#fff;padding:22px 16px;text-align:center}header h1{margin:0;font-size:25px}header p{color:#cbd5e1;margin-bottom:0}
@@ -807,7 +808,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
 
  async function render(){
   locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
-  stem.textContent=q.question_text;sourceFigure.hidden=!AUA_PDF_PAGE_BY_QUESTION[String(q.source_question_number)];sourceFigure.replaceChildren();if(!sourceFigure.hidden)renderAuaOriginalPdfPage(sourceFigure,q.source_question_number);choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
+  stem.textContent=q.question_text;sourceFigure.replaceChildren();const {data:imageRows,error:imageRowsError}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");if(imageRowsError)console.warn("Could not load question images:",imageRowsError.message);sourceFigure.hidden=!(imageRows?.length||AUA_PDF_PAGE_BY_QUESTION[String(q.source_question_number)]);if(imageRows?.length){sourceFigure.className="mcq-source-figure";for(const imageRow of imageRows){const {data:signed,error:signedError}=await db.storage.from(imageRow.storage_bucket).createSignedUrl(imageRow.storage_path,3600);if(signedError||!signed?.signedUrl)continue;const img=el("img","mcq-original-image");img.src=signed.signedUrl;img.alt="Original Campbell figure"+(imageRow.source_page?" from page "+imageRow.source_page:"");img.loading="lazy";img.style.cssText="display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:12px auto;border-radius:8px";sourceFigure.append(img)}}else if(!sourceFigure.hidden)renderAuaOriginalPdfPage(sourceFigure,q.source_question_number);choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;submit.classList.remove("hidden");previous.disabled=index===0;next.disabled=index===questions.length-1;previous.textContent="Previous";next.textContent="Next";
   const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
@@ -875,6 +876,29 @@ async function showAdmin(){
   run.disabled=false;
  };
  panel.append(file,preview,run,result);content.append(panel);
+ const imagePanel=el("section","item");imagePanel.append(el("h3","","Import original Campbell MCQ images"),el("p","muted","Upload the prepared Campbell image ZIP. Images are stored in the existing private academy-resources bucket and linked only to their verified question IDs. The importer checks the manifest and avoids duplicate links."));
+ const imageFile=el("input");imageFile.type="file";imageFile.accept=".zip,application/zip";const imagePreview=el("p","muted","No Campbell image ZIP selected.");const imageRun=el("button","","Upload and link Campbell images");imageRun.disabled=true;const imageResult=el("p","status","");
+ imageFile.onchange=()=>{imageRun.disabled=!imageFile.files?.length;imagePreview.textContent=imageFile.files?.[0]?.name||"No Campbell image ZIP selected.";imageResult.textContent=""};
+ imageRun.onclick=async()=>{
+  const selectedFile=imageFile.files?.[0];if(!selectedFile)return;imageRun.disabled=true;
+  try{
+   if(!window.JSZip)throw new Error("ZIP reader did not load. Refresh the page and try again.");
+   message(imageResult,"Reading and validating the image ZIP...");
+   const zip=await JSZip.loadAsync(selectedFile);const manifestEntry=zip.file("campbell11_manifest.json");if(!manifestEntry)throw new Error("Missing campbell11_manifest.json.");
+   const manifest=JSON.parse(await manifestEntry.async("string"));if(!Array.isArray(manifest)||!manifest.length||manifest.length>100)throw new Error("Invalid image manifest.");
+   const paths=new Set();for(const item of manifest){if(!/^[0-9a-f-]{36}$/i.test(item.question_id)||item.storage_bucket!=="academy-resources"||!item.storage_path.startsWith("campbell11/")||!item.filename.startsWith("images/")||!zip.file(item.filename)||paths.has(item.storage_path))throw new Error("Manifest validation failed for "+(item.filename||"an image"));paths.add(item.storage_path)}
+   let uploaded=0;const linkRows=[];
+   for(let i=0;i<manifest.length;i++){const item=manifest[i];message(imageResult,"Uploading original images "+(i+1)+" / "+manifest.length+"...");const blob=await zip.file(item.filename).async("blob");const {error:uploadError}=await db.storage.from("academy-resources").upload(item.storage_path,blob,{contentType:"image/png",upsert:true});if(uploadError)throw new Error("Upload failed for "+item.filename+": "+uploadError.message);uploaded++;linkRows.push({question_id:item.question_id,storage_bucket:"academy-resources",storage_path:item.storage_path,sort_order:item.sort_order||1,source_page:item.source_page||null})}
+   message(imageResult,"Images uploaded. Checking existing question links...");
+   const ids=[...new Set(linkRows.map(x=>x.question_id))];const {data:existing,error:existingError}=await db.from("question_images").select("question_id,storage_path").in("question_id",ids);if(existingError)throw existingError;
+   const existingKeys=new Set((existing||[]).map(x=>x.question_id+"|"+x.storage_path));const missing=linkRows.filter(x=>!existingKeys.has(x.question_id+"|"+x.storage_path));
+   if(missing.length){const {error:linkError}=await db.from("question_images").insert(missing);if(linkError)throw new Error("Images uploaded, but database linking failed: "+linkError.message)}
+   const {error:verifyError}=await db.from("question_images").select("id",{count:"exact",head:true}).in("question_id",ids);if(verifyError)throw verifyError;
+   message(imageResult,"Completed: "+uploaded+" original images uploaded; "+missing.length+" new links added; "+(linkRows.length-missing.length)+" existing links retained. Verified image links for "+ids.length+" questions.");
+  }catch(e){message(imageResult,"Import stopped: "+(e.message||String(e)),true)}
+  imageRun.disabled=false;
+ };
+ imagePanel.append(imageFile,imagePreview,imageRun,imageResult);content.append(imagePanel);
  const signout=el("button","secondary","Sign out");signout.onclick=async()=>{await db.auth.signOut();adminUser=null;showHomeDashboard()};content.append(signout);
 }
 
