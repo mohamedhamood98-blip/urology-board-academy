@@ -511,7 +511,7 @@ async function loadPartExam(chapters,partTitle){
    const picked=choices.find(c=>c.id===chosen.value);
    if(row.is_correct)score++;answered++;locked=true;
    answers.push({question:q.question_text,selected:(picked?.choice_label||"")+" "+(picked?.choice_text||""),correct:(row.correct_choice_label||"")+" "+(row.correct_choice_text||""),isCorrect:!!row.is_correct,explanation:row.explanation||q.explanation||""});
-   questionResults[index]=!!row.is_correct;renderIndex();
+   questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;
    group.querySelectorAll("input").forEach(x=>x.disabled=true);
    message(status,"Answer recorded. Continue to the next question.");
    submit.classList.add("hidden");next.classList.remove("hidden");
@@ -713,7 +713,7 @@ async function showQuestionBank(){
 async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
  if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId));return}
- setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="mcq";
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();document.body.classList.add("mcq-focus-mode");content.replaceChildren();content.dataset.view="mcq";
  addViewBack(content,()=>loadChapters(activeBookId,activeBookTitle||"Question Bank"),"Back to chapters");
  const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
  const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
@@ -721,10 +721,17 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
  if(error){message(status,error.message,true);return}
  if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
  let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;const questionResults=Array(questions.length).fill(null);
+ const toolbar=el("div","mcq-utility-bar");const toolActions=el("div","mcq-utility-actions");
+ const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=()=>{document.body.classList.remove("mcq-focus-mode");loadChapters(activeBookId,activeBookTitle||"Question Bank")};
+ const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=()=>{toggleCurrentBookmark();const saved=getBookmarks().some(item=>item.questionId===currentBookmark?.questionId);bookmarkTool.textContent=saved?"★":"☆";bookmarkTool.classList.toggle("saved",saved);bookmarkTool.title=saved?"Remove bookmark":"Bookmark this question"};
+ const scoreTool=el("span","mcq-tool mcq-tool-score","0 / "+questions.length);scoreTool.setAttribute("aria-label","Answered questions");
+ const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");searchTool.onclick=()=>{const term=prompt("Search questions in this chapter:");if(!term?.trim())return;const lower=term.trim().toLowerCase();let match=questions.findIndex((item,i)=>i>index&&item.question_text.toLowerCase().includes(lower));if(match<0)match=questions.findIndex(item=>item.question_text.toLowerCase().includes(lower));if(match<0){alert("No matching question found.");return}index=match;render();window.scrollTo({top:0,behavior:"smooth"})};
+ const themeTool=el("button","mcq-tool","☾");themeTool.type="button";themeTool.title="Switch day/night mode";themeTool.setAttribute("aria-label","Switch day/night mode");themeTool.onclick=()=>{toggleTheme();themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾"};
+ toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,themeTool);toolbar.append(toolActions);
  const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"),el("span","mcq-index-free","Free navigation"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
- root.replaceChildren(root.firstChild,position,stem,choicesBox,chapterIndex,bottomCount,feedback,submit,next);
+ root.replaceChildren(toolbar,root.firstChild,position,stem,choicesBox,chapterIndex,bottomCount,feedback,submit,next);
  async function render(){
-  locked=false;const q=questions[index];position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
+  locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
   stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;next.classList.add("hidden");submit.classList.remove("hidden");
   const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
