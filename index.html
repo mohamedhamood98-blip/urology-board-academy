@@ -369,6 +369,49 @@ footer{font-size:13px;color:var(--muted)}
 body.dark .chapter-list .chapter-row-clickable{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text)!important}
 body.dark .chapter-only-percent{color:var(--accent)}
 @media (max-width:600px){#content[data-view="book-chapters"]{padding:14px 12px;border-radius:16px}.part-heading{padding:13px 12px}.part-heading-title{font-size:16px}.chapter-list{padding:6px}.chapter-list .chapter-row-clickable{padding:12px!important}.chapter-list .chapter-row-clickable .chapter-title{font-size:15px!important}}
+
+/* MCQ workspace: independent reading region and non-overlapping controls. */
+body.mcq-focus-mode:has(.mcq-ready){overflow:hidden}
+body.mcq-focus-mode>main:has(.mcq-ready){height:100vh;height:100dvh;max-width:900px;margin:0 auto;padding:0 12px}
+body.mcq-focus-mode>main>#content:has(.mcq-ready){height:100%;min-height:0;padding:0;margin:0;overflow:hidden}
+body.mcq-focus-mode #content:not(:has(.mcq-ready)) .view-back-row{display:flex!important}
+body.mcq-focus-mode .mcq-ready{height:100%;max-width:780px;padding:0;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0}
+.mcq-ready .mcq-utility-bar{position:static;display:block!important;margin:0;padding:9px 0 8px;background:var(--page);border-bottom:1px solid var(--border)}
+.mcq-ready .mcq-utility-actions{display:flex;justify-content:flex-start;gap:6px;flex-wrap:wrap}
+.mcq-ready .mcq-tool{min-width:40px;min-height:44px;margin:0;padding:7px 10px;border-radius:11px;font-size:19px;line-height:1}
+.mcq-ready .mcq-tool-score{font-size:13px;min-width:64px;padding:8px 10px;white-space:nowrap}
+.mcq-ready .mcq-tool-font{font-size:15px;letter-spacing:-.05em}
+.mcq-ready .mcq-inline-font{display:flex;align-items:center;gap:10px;padding:9px 10px;margin:8px 0 0;border:1px solid var(--border);background:var(--surface);border-radius:10px}
+.mcq-ready .mcq-inline-font[hidden]{display:none}
+.mcq-inline-font label{font-size:12px;white-space:nowrap}
+.mcq-inline-font input{flex:1;width:0;min-width:70px;margin:0;padding:0;accent-color:var(--accent)}
+.mcq-inline-font output{min-width:36px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.mcq-ready .mcq-meta{padding:9px 0 6px}
+.mcq-ready .mcq-question-position{margin:0;font-size:12px;font-weight:650}
+.mcq-ready .mcq-position-number{background:none;border:0;padding:0;color:var(--accent);font-size:14px;font-weight:800}
+.mcq-ready .mcq-completion{height:4px;border-radius:99px;overflow:hidden;background:var(--border);margin-top:7px}
+.mcq-ready .mcq-completion span{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.mcq-ready .mcq-reading{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;scrollbar-width:thin;padding:2px 3px 14px;scroll-padding-block:10px}
+.mcq-ready .mcq-question{font-size:var(--mcq-question-size,19px);line-height:1.45;font-weight:600;letter-spacing:0;margin:9px 0 16px;overflow-wrap:break-word}
+.mcq-ready .mcq-option{font-size:var(--mcq-option-size,17px);line-height:1.42;font-weight:550;align-items:center;gap:11px;min-height:56px;padding:10px 12px;margin:7px 0;border-width:1px;border-radius:12px;overflow-wrap:anywhere}
+.mcq-ready .mcq-choice-letter{width:30px;height:30px;flex:0 0 30px;font-size:13px;margin:0}
+.mcq-ready .mcq-choice-text{font-weight:550;overflow-wrap:anywhere}
+.mcq-ready .mcq-feedback{font-size:var(--mcq-option-size,17px);line-height:1.5;margin-top:12px;padding:12px 14px;border:1px solid var(--border)}
+.mcq-ready .mcq-feedback-explanation{margin-top:9px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mcq-ready .mcq-feedback-answer{font-weight:750;overflow-wrap:anywhere}
+.mcq-ready .mcq-bottom-count{margin:10px 0;font-size:11px}
+.mcq-ready .mcq-index-panel{margin:16px 0 0;padding:12px}
+body.mcq-focus-mode .mcq-ready .mcq-navigation{position:static;inset:auto;max-width:none;width:100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.32fr) minmax(0,1fr);gap:7px;padding:9px 0 max(9px,env(safe-area-inset-bottom));margin:0;border:0;border-top:1px solid var(--border);border-radius:0;box-shadow:none;background:var(--page)}
+.mcq-ready .mcq-navigation button{width:100%;min-width:0;min-height:44px;height:auto;margin:0;padding:8px 5px;font-size:13px;line-height:1.2;border-radius:10px;white-space:normal}
+.mcq-ready .mcq-navigation .mcq-submit{font-size:13px;font-weight:750}
+.mcq-ready .mcq-navigation button:disabled{opacity:.56}
+body.dark .mcq-ready .mcq-option{background:var(--surface);border-color:var(--border)}
+body.dark .mcq-ready .mcq-option:has(input:checked){background:#203d50;border-color:#4387f5}
+body.dark .mcq-ready .mcq-option.answer-correct{background:#173d30;border-color:#2c9b70}
+body.dark .mcq-ready .mcq-option.answer-incorrect{background:#4a2b16;border-color:#c47b2c}
+@media(max-width:420px){body.mcq-focus-mode>main:has(.mcq-ready){padding:0 10px}.mcq-ready .mcq-utility-actions{gap:5px}.mcq-ready .mcq-tool{min-width:35px;padding:7px 8px}.mcq-ready .mcq-tool-score{min-width:62px;font-size:12px}.mcq-ready .mcq-option{padding:9px 10px;gap:9px;min-height:54px}.mcq-ready .mcq-question{margin:6px 0 12px}.mcq-ready .mcq-navigation button{font-size:12px}}
+@media(min-width:761px){.mcq-ready .mcq-reading{padding-inline:6px}.mcq-ready .mcq-option{padding:13px 15px}.mcq-ready .mcq-navigation{padding-top:10px}}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -564,6 +607,9 @@ async function testConnection(){
  }catch(error){message(s,"Connection failed: "+(error?.message||String(error)),true)}
  finally{if(button)button.disabled=false}
 }
+function getMcqFontSize(){let value=17;try{const raw=localStorage.getItem("uba_mcq_font_size");if(raw!==null&&Number.isFinite(Number(raw)))value=Number(raw)}catch(_){}return Math.min(30,Math.max(15,value))}
+function applyMcqFontSize(shell,size){shell.style.setProperty("--mcq-question-size",(size+2)+"px");shell.style.setProperty("--mcq-option-size",size+"px")}
+function saveMcqFontSize(size){try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(_){}}
 function showSettings(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
@@ -575,9 +621,9 @@ function showSettings(){
  const label=el("label","","Font size");
  const slider=el("input");slider.type="range";slider.min="15";slider.max="30";slider.step="1";slider.setAttribute("aria-label","MCQ font size");
  const value=el("span","mcq-font-value","");
- let current=20;try{current=Number(localStorage.getItem("uba_mcq_font_size"))||20}catch(e){}
+ let current=getMcqFontSize();
  slider.value=String(Math.min(30,Math.max(15,current)));value.textContent=slider.value+" px";
- slider.oninput=()=>{const size=Math.min(30,Math.max(15,Number(slider.value)||20));value.textContent=size+" px";try{localStorage.setItem("uba_mcq_font_size",String(size))}catch(e){}document.querySelectorAll(".mcq-shell").forEach(shell=>{shell.style.setProperty("--mcq-question-size",(size+2)+"px");shell.style.setProperty("--mcq-option-size",size+"px")})};
+ slider.oninput=()=>{const size=Math.min(30,Math.max(15,Number(slider.value)||17));value.textContent=size+" px";saveMcqFontSize(size);document.querySelectorAll(".mcq-shell").forEach(shell=>applyMcqFontSize(shell,size))};
  row.append(label,slider,value);panel.append(row);
  const note=el("p","muted","The setting is saved automatically whenever you move the slider.");
  panel.append(note);content.append(panel);
@@ -1125,9 +1171,16 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  const scoreTool=el("span","mcq-tool mcq-tool-score","0 / "+questions.length);scoreTool.setAttribute("aria-label","Answered questions");
  const searchTool=el("button","mcq-tool","⌕");searchTool.type="button";searchTool.title="Find a question in this chapter";searchTool.setAttribute("aria-label","Find a question in this chapter");searchTool.onclick=()=>{const term=prompt("Search questions in this chapter:");if(!term?.trim())return;const lower=term.trim().toLowerCase();let match=questions.findIndex((item,i)=>i>index&&item.question_text.toLowerCase().includes(lower));if(match<0)match=questions.findIndex(item=>item.question_text.toLowerCase().includes(lower));if(match<0){alert("No matching question found.");return}index=match;render();window.scrollTo({top:0,behavior:"smooth"})};
  const themeTool=el("button","mcq-tool","☾");themeTool.type="button";themeTool.title="Switch day/night mode";themeTool.setAttribute("aria-label","Switch day/night mode");themeTool.onclick=()=>{toggleTheme();themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾"};
- toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,themeTool);toolbar.append(toolActions);
+ const fontTool=el("button","mcq-tool mcq-tool-font","Aa");fontTool.type="button";fontTool.title="Adjust text size";fontTool.setAttribute("aria-label","Adjust text size");fontTool.setAttribute("aria-expanded","false");fontTool.setAttribute("aria-controls","mcqInlineFont");
+ const fontPanel=el("div","mcq-inline-font");fontPanel.id="mcqInlineFont";fontPanel.hidden=true;const fontLabel=el("label","","Text size");fontLabel.htmlFor="mcqInlineSize";const fontSlider=el("input");fontSlider.type="range";fontSlider.id="mcqInlineSize";fontSlider.min="15";fontSlider.max="30";fontSlider.step="1";fontSlider.value=String(getMcqFontSize());const fontOutput=el("output","",fontSlider.value+" px");
+ fontSlider.oninput=()=>{const size=Number(fontSlider.value);applyMcqFontSize(root,size);saveMcqFontSize(size);fontOutput.textContent=size+" px"};
+ fontTool.onclick=()=>{fontPanel.hidden=!fontPanel.hidden;fontTool.setAttribute("aria-expanded",String(!fontPanel.hidden))};fontPanel.append(fontLabel,fontSlider,fontOutput);
+ toolActions.append(exitTool,bookmarkTool,scoreTool,searchTool,fontTool,themeTool);toolbar.append(toolActions,fontPanel);
  const position=el("div","mcq-question-position","");const stem=el("div","mcq-question","");let sourceFigure=el("figure","mcq-source-figure");sourceFigure.hidden=true;const choicesBox=el("div","");const chapterIndex=el("section","mcq-index-panel","");const indexHeading=el("div","mcq-index-heading","");indexHeading.append(el("span","","Chapter Index"));const indexGrid=el("div","mcq-index-grid","");chapterIndex.append(indexHeading,indexGrid);const bottomCount=el("p","mcq-bottom-count","");const feedback=el("div","mcq-feedback hidden","");const navigation=el("div","mcq-navigation","");const previous=el("button","secondary","Previous");previous.type="button";const submit=el("button","mcq-submit","Submit answer");submit.type="button";const next=el("button","secondary","Next");next.type="button";navigation.append(previous,submit,next);
- root.replaceChildren(toolbar,root.firstChild,position,stem,sourceFigure,choicesBox,bottomCount,feedback,navigation,chapterIndex);
+ const meta=el("div","mcq-meta"),completion=el("div","mcq-completion"),completionFill=el("span","");completion.setAttribute("role","progressbar");completion.setAttribute("aria-label","Chapter completion");completion.setAttribute("aria-valuemin","0");completion.setAttribute("aria-valuemax",String(questions.length));completion.append(completionFill);meta.append(position,completion);
+ const reading=el("div","mcq-reading");reading.setAttribute("role","region");reading.setAttribute("aria-label","Question and answer choices");reading.tabIndex=0;reading.append(stem,sourceFigure,choicesBox,bottomCount,feedback,chapterIndex);
+ root.classList.add("mcq-ready");applyMcqFontSize(root,getMcqFontSize());root.replaceChildren(toolbar,meta,reading,navigation);
+ function updateCompletion(){const answered=questionResults.filter(x=>x!==null).length;scoreTool.textContent=answered+" / "+questions.length;completionFill.style.width=(answered/questions.length*100)+"%";completion.setAttribute("aria-valuenow",String(answered));scoreTool.setAttribute("aria-label",answered+" of "+questions.length+" questions answered")}
 
  function renderIndex(){indexGrid.replaceChildren();questions.forEach((question,i)=>{const b=el("button","mcq-index-button"+(i===index?" current":questionResults[i]===true?" correct":questionResults[i]===false?" incorrect":""),String(i+1));b.type="button";b.setAttribute("aria-label","Go to question "+(i+1)+(questionResults[i]===true?", answered correctly":questionResults[i]===false?", answered incorrectly":", unanswered"));b.setAttribute("aria-current",i===index?"step":"false");b.onclick=()=>{if(i===index)return;index=i;render()};indexGrid.append(b)})}
 
@@ -1139,7 +1192,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   return choiceCache.get(questionId);
  }
  async function render(){
-  locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
+  reading.scrollTop=0;locked=false;const q=questions[index];currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";updateCompletion();position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
   const renderId=++renderVersion;
   stem.textContent=q.question_text;sourceFigure.replaceChildren();sourceFigure.hidden=true;choicesBox.replaceChildren(el("p","loading-placeholder","Loading answer choices…"));feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;submit.onclick=null;submit.textContent="Submit answer";submit.classList.remove("hidden");previous.disabled=index===0;next.disabled=index===questions.length-1;previous.textContent="Previous";next.textContent="Next";
@@ -1165,13 +1218,13 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   choicesBox.replaceChildren();
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
   if(!choices?.length){message(feedback,"No answer choices are available for this question.",true);feedback.classList.remove("hidden");return}
-  const group=el("div","");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
-  async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(renderId!==renderVersion||!root.isConnected)return false;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();scoreTool.textContent=questionResults.filter(x=>x!==null).length+" / "+questions.length;group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
+  const group=el("div","mcq-choice-group");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","Answer choices");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
+  async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(renderId!==renderVersion||!root.isConnected)return false;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();updateCompletion();group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
   const previouslySaved=savedAnswers.get(q.id);if(previouslySaved){const savedRadio=group.querySelector('input[value="'+previouslySaved.selected_choice_id+'"]');if(savedRadio){savedRadio.checked=true;locked=true;await displayCheckedAnswer(previouslySaved.selected_choice_id)}else savedAnswers.delete(q.id)}
   submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
    locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
    if(rpcError||!row){locked=false;submit.disabled=false;message(feedback,rpcError?.message||"Unable to check this answer.",true);feedback.classList.remove("hidden");return}
-   savedAnswers.set(q.id,{question_id:q.id,selected_choice_id:selected.value,is_correct:!!row.is_correct,answered_at:new Date().toISOString()});if(renderId===renderVersion&&root.isConnected)await displayCheckedAnswer(selected.value,row);
+   savedAnswers.set(q.id,{question_id:q.id,selected_choice_id:selected.value,is_correct:!!row.is_correct,answered_at:new Date().toISOString()});if(renderId===renderVersion&&root.isConnected){await displayCheckedAnswer(selected.value,row);feedback.scrollIntoView({block:"nearest",behavior:"auto"})}
   };
   if(renderId!==renderVersion||!root.isConnected)return;
   previous.onclick=()=>{if(index>0){index--;render();window.scrollTo({top:0,behavior:"smooth"})}};
