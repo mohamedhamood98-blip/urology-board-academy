@@ -340,6 +340,35 @@ footer{font-size:13px;color:var(--muted)}
 @media(max-width:760px){.source-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-tools{grid-template-columns:1fr}.header-actions .theme-toggle{font-size:12px;padding:9px}.brand-mark{width:36px;height:36px;flex-basis:36px;font-size:19px}header{padding:12px 14px;gap:10px}.brand{gap:8px}header h1{font-size:21px}.brand-subtitle{font-size:10px!important}main{margin:16px auto;padding:0 12px}.panel{padding:17px}#homeDashboard{gap:16px}}
 @media(max-width:420px){.source-picker-grid{grid-template-columns:1fr}.source-card{min-height:112px;padding:16px}.hero-card{border-radius:19px;padding:24px 20px}.hero-actions button{flex:1 1 auto;font-size:13px;padding:11px 13px}header{gap:8px;min-height:68px}#appMenuToggle{width:38px;height:38px;flex-basis:38px}.brand-mark{display:none}header h1{font-size:20px}.header-actions .theme-toggle{max-width:94px;font-size:11px;padding:8px}.chapter-only-progress{width:74px;flex-basis:74px}.chapter-only-count{white-space:normal}.chapter-list .chapter-row-clickable{padding:12px!important}.chapter-title{font-size:14px!important}#installGuideHomeCard{display:block}.library-book-card{gap:8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+/* Chapter browser: a readable full-width hierarchy on mobile and desktop. */
+#content[data-view="book-chapters"]{max-width:960px;margin-inline:auto}
+.chapter-search{display:block;margin:16px 0 8px;width:100%;min-height:48px;padding:12px 14px;font-size:15px;border:1px solid var(--border);border-radius:12px;background:var(--item)}
+.chapter-search::placeholder{color:var(--muted);opacity:1}
+.count-label{margin:8px 0 14px;font-size:13px;font-weight:600}
+.part-section{border:1px solid var(--border);border-radius:15px;background:var(--surface);overflow:hidden;margin:0 0 12px}
+.part-heading{display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:center;gap:8px;padding:15px 17px;background:var(--surface);color:var(--text);font-weight:700}
+.part-heading[aria-expanded="true"]{background:var(--soft);border-bottom:1px solid var(--border)}
+.part-heading-label{display:grid;gap:5px;min-width:0}
+.part-heading-title{font-size:17px;line-height:1.35;letter-spacing:-.015em;overflow-wrap:anywhere}
+.part-heading-meta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:12px;line-height:1.4;font-weight:500;font-variant-numeric:tabular-nums}
+.part-heading-meta .part-progress-text{color:var(--accent);font-weight:700}
+.part-heading-arrow{display:grid;place-items:center;height:30px;width:30px;border-radius:9px;background:var(--item);color:var(--accent);font-size:19px;line-height:1}
+.part-heading[aria-expanded="true"] .part-heading-arrow{background:var(--surface)}
+.chapter-list{padding:8px;background:var(--item)}
+.chapter-list[hidden]{display:none}
+.chapter-list .chapter-row-clickable{display:grid!important;grid-template-columns:minmax(0,1fr);align-items:start!important;justify-content:stretch!important;gap:9px!important;width:100%;min-height:0!important;margin:0 0 7px!important;padding:13px 14px!important;border-radius:11px;background:var(--surface)!important;border:1px solid var(--border)!important}
+.chapter-list .chapter-row-clickable:last-child{margin-bottom:0!important}
+.chapter-list .chapter-row-clickable .chapter-title{display:block!important;width:100%;font-size:16px!important;font-weight:650!important;line-height:1.4!important;overflow-wrap:break-word;letter-spacing:-.01em}
+.chapter-list .chapter-row-clickable .chapter-only-progress{display:grid;gap:6px;width:100%;text-align:left;min-width:0}
+.chapter-progress-meta{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.chapter-only-count{display:block;margin:0;font-size:12px;line-height:1.35;color:var(--muted);white-space:normal}
+.chapter-only-percent{display:block;margin:0;font-size:13px;color:var(--accent);font-weight:750;white-space:nowrap}
+.chapter-only-bar{height:5px;width:100%;background:var(--border);border-radius:99px;overflow:hidden}
+.chapter-only-bar span{background:var(--accent);border-radius:99px;min-width:0}
+.chapter-row-clickable:hover .chapter-title{color:var(--accent)!important}
+body.dark .chapter-list .chapter-row-clickable{background:var(--surface)!important;border-color:var(--border)!important;color:var(--text)!important}
+body.dark .chapter-only-percent{color:var(--accent)}
+@media (max-width:600px){#content[data-view="book-chapters"]{padding:14px 12px;border-radius:16px}.part-heading{padding:13px 12px}.part-heading-title{font-size:16px}.chapter-list{padding:6px}.chapter-list .chapter-row-clickable{padding:12px!important}.chapter-list .chapter-row-clickable .chapter-title{font-size:15px!important}}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -919,7 +948,7 @@ async function loadTopicProgress(chapters){
  return {progress,tracking:!!user};
 }
 function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracking=false, onLogin=showQuestionBank){
- const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";
+ const search=el("input","chapter-search");search.type="search";search.placeholder="Search by chapter number or title...";search.setAttribute("aria-label","Search chapters");
  const count=el("p","count-label",chapters.length+" chapters");
  const list=el("div","");
  const openParts=new Set();let progressReady=topicProgress.size>0;
@@ -938,8 +967,13 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
    const heading=el("h3","part-heading");
    const partChapters=chapters.filter(c=>(c.part_number||"Other")===partNo&&(c.part_title||"Uncategorized")===partTitle);
    const partTotals=partChapters.reduce((acc,c)=>{const topics=topicProgress.get(c.id)||[];acc.total+=topics.reduce((n,t)=>n+t.total,0);acc.done+=topics.reduce((n,t)=>n+t.done,0);return acc},{total:0,done:0});
-   const label=el("span","part-heading-label","Part "+partNo+" — "+partTitle+" ("+items.length+")"+(progressReady?" · "+(tracking?partTotals.done:"—")+"/"+partTotals.total+" MCQs completed":""));
-   const arrow=el("span","part-heading-arrow",isOpen?"▾":"▸");
+   const label=el("span","part-heading-label");
+   const partName=el("span","part-heading-title","Part "+partNo+" — "+partTitle);
+   const meta=el("span","part-heading-meta");
+   meta.append(el("span","",items.length+(items.length===1?" chapter":" chapters")));
+   if(progressReady)meta.append(el("span","part-progress-text",(tracking?partTotals.done:"—")+"/"+partTotals.total+" MCQs completed"));
+   label.append(partName,meta);
+   const arrow=el("span","part-heading-arrow",isOpen?"⌄":"›");arrow.setAttribute("aria-hidden","true");
    heading.append(label,arrow);
    heading.setAttribute("role","button");heading.setAttribute("tabindex","0");heading.setAttribute("aria-expanded",String(isOpen));
    heading.setAttribute("aria-label",(isOpen?"Collapse ":"Expand ")+"Part "+partNo+" — "+partTitle);
@@ -950,17 +984,16 @@ function renderChapterGroups(chapters, onChoose, topicProgress=new Map(), tracki
    if(isOpen)items.forEach(c=>{
     const row=el("div","chapter-row chapter-row-clickable");
     const chapterTitle=el("div","chapter-title","Chapter "+c.chapter_number+": "+c.title);
-    chapterTitle.style.setProperty("display","block","important");chapterTitle.style.setProperty("color","var(--text)","important");chapterTitle.style.setProperty("font-size","16px","important");chapterTitle.style.setProperty("font-weight","700","important");chapterTitle.style.setProperty("line-height","1.45","important");chapterTitle.style.setProperty("visibility","visible","important");chapterTitle.style.setProperty("opacity","1","important");
-    row.style.setProperty("display","flex","important");row.style.setProperty("flex-direction","row","important");row.style.setProperty("align-items","center","important");row.style.setProperty("justify-content","space-between","important");row.style.setProperty("gap","12px","important");row.style.setProperty("min-height","62px","important");row.style.setProperty("padding","14px 16px","important");row.style.setProperty("background","var(--surface)","important");row.style.setProperty("color","var(--text)","important");
     const topics=topicProgress.get(c.id)||[];
     const total=topics.reduce((n,t)=>n+t.total,0);
     const done=topics.reduce((n,t)=>n+t.done,0);
     const pct=tracking&&total?Math.round(done/total*100):null;
     const progress=el("div","chapter-only-progress");
     const value=el("strong","chapter-only-percent",pct===null?"—":pct+"%");
-    const completed=el("span","chapter-only-count",progressReady?(tracking?done:"—")+"/"+total+" MCQs":"Loading…");
-    const bar=el("div","chapter-only-bar");const fill=el("span");fill.style.width=(pct===null?0:pct)+"%";bar.append(fill);
-    progress.append(value,completed,bar);
+    const completed=el("span","chapter-only-count",progressReady?(tracking?done:"—")+"/"+total+" MCQs":"Loading question count…");
+    const meta=el("div","chapter-progress-meta");meta.append(completed,value);
+    const bar=el("div","chapter-only-bar");const fill=el("span");fill.style.width=(pct===null?0:pct)+"%";bar.append(fill);bar.setAttribute("aria-hidden","true");
+    progress.append(meta,bar);
     row.append(chapterTitle,progress);
     row.setAttribute("role","button");row.setAttribute("tabindex","0");row.setAttribute("aria-label","Open Chapter "+c.chapter_number+": "+c.title);row.title="Open chapter";
     row.onclick=()=>onChoose(c);row.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();onChoose(c)}};
@@ -976,7 +1009,7 @@ let chapterListBack=showHomeDashboard;
 async function loadChapters(bookId,title){
  activeBookId=bookId;activeBookTitle=title;leaveStudyArea();content.dataset.view="book-chapters";content.replaceChildren();
  const view=el("div");content.append(view);const backAction=chapterListBack;addViewBack(view,backAction,"Back");
- view.append(el("h2","",title+" — Chapters"),el("p","muted","Choose a chapter to practice. Your progress loads in the background."));
+ view.append(el("h2","",title+" — Chapters"),el("p","muted","Choose a chapter to practice. Completion is shown for each chapter."));
  const loading=el("p","loading-placeholder","Loading chapters…");loading.setAttribute("role","status");view.append(loading);
  try{
   const {data,error}=await readPublishedChapters(bookId);if(!view.isConnected)return;

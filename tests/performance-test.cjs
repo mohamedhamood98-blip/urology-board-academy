@@ -23,5 +23,14 @@ const run=s=>vm.runInContext(s,sandbox),content=()=>nodes.get('content'),walk=n=
  resolveQuestions({data:[{id:'q1',chapter_id:'c1',topic:'General'},{id:'q2',chapter_id:'c2',topic:'General'}],count:2});resolveResources({data:[]});await pending;
  assert(has('Chapter 1: First chapter'));assert(walk(content()).some(n=>n.textContent?.includes('/2 MCQs completed')));
  await run('loadChapters("b1","Example review")');assert.equal(calls.chapters,1);assert.equal(calls.questions,1);
+ const groupUI=run('renderChapterGroups([{id:"c5",chapter_number:5,title:"Core Principles of Perioperative Care",part_number:"II",part_title:"Basics of Urologic Surgery"}],()=>{},new Map([["c5",[{topic:"General",total:58,done:4}]]]),true)');
+ const header=walk(groupUI.list).find(n=>n.attrs?.['aria-label']==='Expand Part II — Basics of Urologic Surgery');
+ assert(header);assert(walk(header).some(n=>n.textContent==='4/58 MCQs completed'));
+ header.onclick();
+ const rows=walk(groupUI.list);
+ assert(rows.some(n=>n.textContent==='Chapter 5: Core Principles of Perioperative Care'));
+ assert(rows.some(n=>n.textContent==='4/58 MCQs'));assert(rows.some(n=>n.textContent==='7%'));
+ groupUI.search.value='Perioperative';groupUI.search.input();assert(walk(groupUI.list).some(n=>n.textContent==='Chapter 5: Core Principles of Perioperative Care'));
+ console.log('PASS: chapter card preserves title, counts, percentage, group totals and search.');
  console.log('PASS: immediate home shell; catalog deduplication; chapter list renders while progress/PDF requests pending; lazy collapsed groups; expanded state preserved; chapter and metadata cache.');
 })().catch(e=>{console.error(e);process.exitCode=1});
