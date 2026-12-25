@@ -88,6 +88,13 @@ body.dark .stat{background:#1b3546}
 body.dark .progress{background:#33445d}
 body.dark .progress span{background:#2bb7a8}
 body.dark .mcq-feedback.correct{background:#123b2c!important;color:#c9f7dc}
+/* Keep feedback text readable in dark mode, including nested content. */
+body.dark .mcq-shell .mcq-feedback.correct,
+body.dark .mcq-shell .mcq-feedback.correct *,
+body.dark .mcq-shell .mcq-feedback.correct::first-line{color:#d7ffe8!important}
+body.dark .mcq-shell .mcq-feedback.incorrect,
+body.dark .mcq-shell .mcq-feedback.incorrect *{color:#ffe1df!important}
+body.dark .mcq-shell .mcq-feedback{font-weight:500;line-height:1.55}
 body.dark .mcq-feedback.incorrect{background:#452322!important;color:#ffd8d5}
 .mcq-shell .mcq-option.answer-correct,.mcq-shell .mcq-option.answer-correct:has(input:checked){background:#dcf5eb;border-color:#22a06b;color:#176b4a;outline:1px solid #22a06b}
 .mcq-shell .mcq-option.answer-incorrect,.mcq-shell .mcq-option.answer-incorrect:has(input:checked){background:#ffedd5;border-color:#f59e0b;color:#9a4d00;outline:1px solid #f59e0b}
