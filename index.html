@@ -645,6 +645,114 @@ async function loadChapters(bookId,title){
  const back=el("button","secondary","Back");back.onclick=()=>chapterListBack();content.append(back);
 }
 
+
+let authReturnAction=null;
+function enterStudyArea(){document.body.classList.add("study-area-active");}
+async function showStudentLogin(returnAction){
+ authReturnAction=returnAction||showHomeDashboard;
+ setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
+ addViewBack(content,()=>showHomeDashboard(),"Home");
+ content.append(el("h2","","Sign in"),el("p","muted","Sign in with your academy account to answer questions and save progress."));
+ const form=el("form","item");const email=el("input");email.type="email";email.required=true;email.autocomplete="username";email.placeholder="Email address";
+ const password=el("input");password.type="password";password.required=true;password.autocomplete="current-password";password.placeholder="Password";
+ const status=el("p","status","");const submit=el("button","","Sign in");submit.type="submit";
+ form.append(el("label","","Email"),email,el("label","","Password"),password,submit,status);
+ form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});submit.disabled=false;if(error){message(status,error.message,true);return}studentUser=data.user;const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();};
+ content.append(form);
+ const forgot=el("button","secondary","Back to Home");forgot.onclick=showHomeDashboard;content.append(forgot);
+}
+async function showQuestionBank(){
+ setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
+ addViewBack(content,showHomeDashboard,"Home");
+ content.append(el("h2","","Question Bank"),el("p","muted","Choose a published source, then open its chapter questions."));
+ const {data:books,error}=await db.from("books").select("id,title,author").eq("is_published",true).order("title");
+ if(error){content.append(el("p","status",error.message));return}
+ if(!books?.length){content.append(el("p","muted","No published question sources are available."));return}
+ books.forEach(book=>{const card=el("div","item");card.append(el("h3","",book.title),el("p","muted",book.author||""));const b=el("button","","Open chapters");b.onclick=()=>{chapterListBack=showQuestionBank;loadChapters(book.id,book.title)};card.append(b);content.append(card)});
+}
+async function loadChapterQuestions(chapterId,title,focusQuestionId=null){
+ const {data:userData}=await db.auth.getUser();studentUser=userData?.user||null;
+ if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId));return}
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="mcq";
+ addViewBack(content,()=>loadChapters(activeBookId,activeBookTitle||"Question Bank"),"Back to chapters");
+ const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
+ const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
+ const {data:questions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
+ if(error){message(status,error.message,true);return}
+ if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
+ let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;
+ const position=el("p","muted","");const stem=el("div","mcq-question","");const choicesBox=el("div","");const feedback=el("div","mcq-feedback hidden","");const submit=el("button","mcq-submit","Submit answer");const next=el("button","secondary hidden","Next question");
+ root.replaceChildren(root.firstChild,position,stem,choicesBox,feedback,submit,next);
+ async function render(){
+  locked=false;const q=questions[index];position.textContent="Question "+(index+1)+" of "+questions.length;
+  stem.textContent=q.question_text;choicesBox.replaceChildren();feedback.classList.add("hidden");feedback.textContent="";
+  submit.disabled=true;next.classList.add("hidden");submit.classList.remove("hidden");
+  const {data:choices,error:choiceError}=await db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",q.id).order("sort_order");
+  if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
+  if(!choices?.length){message(feedback,"No answer choices are available for this question.",true);feedback.classList.remove("hidden");return}
+  const group=el("div","");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
+  submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
+   locked=true;submit.disabled=true;const {data:result,error:rpcError}=await db.rpc("check_mcq_answer",{p_question_id:q.id,p_choice_id:selected.value});const row=Array.isArray(result)?result[0]:result;
+   if(rpcError||!row){locked=false;submit.disabled=false;message(feedback,rpcError?.message||"Unable to check this answer.",true);feedback.classList.remove("hidden");return}
+   group.querySelectorAll("input").forEach(x=>x.disabled=true);
+   feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.textContent=(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||"")+(row.explanation?"\n\n"+row.explanation:"");feedback.style.whiteSpace="pre-wrap";
+   submit.classList.add("hidden");next.classList.remove("hidden");next.textContent=index===questions.length-1?"Finish chapter":"Next question";
+  };
+  next.onclick=()=>{if(index<questions.length-1){index++;render()}else{root.replaceChildren(el("h2","","Chapter completed"),el("p","muted","You reached the end of the published questions in this chapter."));const back=el("button","","Back to chapters");back.onclick=()=>loadChapters(activeBookId,activeBookTitle||"Question Bank");root.append(back)}};
+ }
+ await render();
+}
+async function showAdmin(){
+ setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
+ addViewBack(content,showHomeDashboard,"Home");
+ content.append(el("h2","","Admin Dashboard"),el("p","muted","Restricted to verified super administrators."));
+ const status=el("p","status","Checking administrator access...");content.append(status);
+ const {data:userData,error:userError}=await db.auth.getUser();
+ if(userError||!userData?.user){message(status,"Sign in with your administrator account to continue.",true);const login=el("button","","Administrator sign in");login.onclick=()=>showStudentLogin(showAdmin);content.append(login);return}
+ const {data:isAdmin,error:adminError}=await db.rpc("is_super_admin");
+ if(adminError||isAdmin!==true){message(status,"Access denied. This account is not a super administrator.",true);const out=el("button","secondary","Sign out");out.onclick=async()=>{await db.auth.signOut();showHomeDashboard()};content.append(out);return}
+ adminUser=userData.user;message(status,"Administrator verified: "+adminUser.email);
+ const panel=el("section","item");panel.append(el("h3","","Import AUA 2026 MCQ JSON"),el("p","muted","Select the prepared AUA_2026_MCQ_Import.json file. The importer validates the source and creates unpublished questions, choices, and answer keys."));
+ const file=el("input");file.type="file";file.accept=".json,application/json";file.required=true;
+ const preview=el("p","muted","No file selected.");const run=el("button","","Validate and import");run.disabled=true;const result=el("div","status","");
+ file.onchange=()=>{run.disabled=!file.files?.length;preview.textContent=file.files?.[0]?.name||"No file selected.";result.textContent=""};
+ run.onclick=async()=>{
+  if(!file.files?.[0])return;run.disabled=true;message(result,"Reading and validating JSON...");
+  try{
+   const payload=JSON.parse(await file.files[0].text());const expectedChapter="cb2b083f-8721-4056-909f-efc50003656c";
+   if(payload.chapter_id!==expectedChapter||!Array.isArray(payload.questions)||payload.questions.length!==150)throw new Error("Unexpected source, chapter, or question count. Expected the prepared 150-question AUA 2026 file.");
+   const labels=["A","B","C","D","E"];const seen=new Set();
+   payload.questions.forEach((q,i)=>{if(q.source_question_number!==i+1||!q.question_text||!q.explanation||q.correct_label==null||!labels.includes(q.correct_label)||!q.options||labels.some(k=>typeof q.options[k]!=="string"||!q.options[k].trim())||q.is_published!==false)throw new Error("Question "+(i+1)+" failed validation. Import stopped before writing.");if(seen.has(q.source_question_number))throw new Error("Duplicate source question number.");seen.add(q.source_question_number)});
+   const {data:existing,error:existingError}=await db.from("questions").select("id,source_question_number").eq("chapter_id",expectedChapter).not("source_question_number","is",null);
+   if(existingError)throw existingError;
+   if(existing?.length)throw new Error("This chapter already contains "+existing.length+" source-numbered questions. Import was stopped to prevent duplicates.");
+   message(result,"Validated 150 questions. Saving question records...");
+   const questionRows=payload.questions.map(q=>({chapter_id:expectedChapter,source_question_number:q.source_question_number,question_text:q.question_text,topic:"AUA 2026 MCQ Review",difficulty:q.difficulty||"moderate",explanation:q.explanation,reference_text:"AUA 2026 MCQ Review — PDF page "+q.pdf_page,is_published:false,question_type:"single_choice"}));
+   const {data:savedQuestions,error:questionError}=await db.from("questions").insert(questionRows).select("id,source_question_number");
+   if(questionError)throw questionError;
+   if(savedQuestions?.length!==150)throw new Error("Question insert count mismatch. Expected 150, received "+(savedQuestions?.length||0)+".");
+   const idByNumber=new Map(savedQuestions.map(q=>[q.source_question_number,q.id]));
+   const choiceRows=[];payload.questions.forEach(q=>labels.forEach((label,i)=>choiceRows.push({question_id:idByNumber.get(q.source_question_number),choice_label:label,choice_text:q.options[label],sort_order:i+1})));
+   message(result,"Saving 750 answer choices...");
+   const {data:savedChoices,error:choiceError}=await db.from("answer_choices").insert(choiceRows).select("id,question_id,choice_label");
+   if(choiceError){await db.from("questions").delete().in("id",savedQuestions.map(q=>q.id));throw choiceError}
+   if(savedChoices?.length!==750){await db.from("questions").delete().in("id",savedQuestions.map(q=>q.id));throw new Error("Choice insert count mismatch. Newly created questions were rolled back.");}
+   const choiceId=new Map(savedChoices.map(c=>[c.question_id+"|"+c.choice_label,c.id]));
+   const keyRows=payload.questions.map(q=>({question_id:idByNumber.get(q.source_question_number),correct_choice_id:choiceId.get(idByNumber.get(q.source_question_number)+"|"+q.correct_label),explanation:q.explanation}));
+   message(result,"Saving 150 answer keys...");
+   const {error:keyError}=await db.from("question_keys").insert(keyRows);
+   if(keyError){await db.from("questions").delete().in("id",savedQuestions.map(q=>q.id));throw keyError}
+   const {count:qCount,error:verifyError}=await db.from("questions").select("id",{count:"exact",head:true}).eq("chapter_id",expectedChapter).not("source_question_number","is",null);
+   if(verifyError)throw verifyError;
+   message(result,"Import complete: "+qCount+" questions, 750 choices, and 150 answer keys. All questions remain unpublished pending clinical verification.");
+   preview.textContent="Import completed successfully.";
+  }catch(e){message(result,"Import stopped: "+(e.message||String(e)),true)}
+  run.disabled=false;
+ };
+ panel.append(file,preview,run,result);content.append(panel);
+ const signout=el("button","secondary","Sign out");signout.onclick=async()=>{await db.auth.signOut();adminUser=null;showHomeDashboard()};content.append(signout);
+}
+
 // Load the published medical library as soon as the app opens.
 showLibrary().catch(error=>{
  const panel=document.getElementById("content");
