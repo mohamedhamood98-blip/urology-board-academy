@@ -244,6 +244,27 @@ body.auth-required #content{width:min(100%,560px);margin:auto}
 .mcq-source-figure canvas{display:block;width:100%;height:auto;max-height:780px;object-fit:contain;border-radius:8px;background:#fff}
 .mcq-source-figure figcaption{margin-top:8px;text-align:center;font-size:12px;color:var(--muted);font-weight:700}
 
+
+/* Dark mode readability: brighter, crisp text without harsh pure white. */
+body.dark{
+  --text:#f1f5f9;
+  --muted:#c0cad6;
+}
+body.dark h2,body.dark h3,body.dark h4{color:#d8e8eb}
+body.dark p,body.dark li,body.dark label,body.dark .muted,body.dark .count-label,
+body.dark .chapter-row-clickable p,body.dark .chapter-only-count,
+body.dark .mcq-font-tools label{color:#c0cad6}
+body.dark .mcq-shell .mcq-question,
+body.dark .mcq-shell .mcq-option,
+body.dark .mcq-choice-text,
+body.dark .item,body.dark .option,
+body.dark input,body.dark select,body.dark textarea,
+body.dark .chapter-list .chapter-row-clickable,
+body.dark .chapter-list .chapter-row-clickable .chapter-title,
+body.dark .mcq-position-number{color:#edf2f7}
+body.dark .chapter-only-percent,body.dark .topic-progress-value{color:#edf2f7}
+body.dark .mcq-choice-letter{color:#d5e1ee}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
