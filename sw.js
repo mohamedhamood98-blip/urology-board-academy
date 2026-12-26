@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v77";
+const CACHE_NAME = CACHE_PREFIX + "v78";
 const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./study-plan.js", "./chapter-review.js", "./chapter-retake.js", "./app-navigation.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon.svg?v=71", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
