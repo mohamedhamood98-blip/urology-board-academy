@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-title" content="UroExpert">
 <meta name="description" content="Urology Board Academy — interactive Campbell-Walsh board preparation.">
 <link rel="manifest" href="./manifest.webmanifest">
-<link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="./icons/icon.svg">
+<link rel="icon" href="./icons/icon.svg?v=71" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="180x180">
 
 <title>UroExpert | Urology Board Academy</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -287,7 +287,7 @@ body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 header{min-height:82px;padding:15px max(22px,calc((100vw - 1160px)/2));display:flex;align-items:center;justify-content:space-between;gap:16px;text-align:left;background:var(--header);border-bottom:1px solid #ffffff14}
 #appMenuToggle{position:static;flex:0 0 44px;background:#ffffff15;color:#fff;margin:0}
 .brand{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
-.brand-mark{display:grid;place-items:center;width:44px;height:44px;flex:0 0 44px;background:#14a99f;color:#fff;border-radius:14px;font-size:23px;font-weight:850;letter-spacing:-.08em}
+.brand-mark{display:block;object-fit:contain;width:44px;height:44px;flex:0 0 44px;border-radius:10px}
 header h1{font-size:25px;line-height:1.1;letter-spacing:-.045em;color:#fff}
 header .brand-subtitle{margin:3px 0 0;color:#c4dbe6;font-size:12px;line-height:1.35}
 .header-actions{flex-wrap:nowrap;gap:8px}.theme-toggle,.bookmark-toggle{margin:0;background:#ffffff15;min-height:44px;color:#fff}
@@ -591,7 +591,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 <!-- deployment-refresh-615db1e7 -->
 </head>
 <body>
-<header><button id="appMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="appMenu" aria-expanded="false" onclick="toggleAppMenu()">☰</button><div class="brand"><span class="brand-mark" aria-hidden="true">U</span><div><h1>UroExpert</h1><p class="brand-subtitle">Urology Board Academy</p></div></div><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
+<header><button id="appMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="appMenu" aria-expanded="false" onclick="toggleAppMenu()">☰</button><div class="brand"><img class="brand-mark" src="./icons/icon.svg?v=71" alt="" aria-hidden="true" width="44" height="44"><div><h1>UroExpert</h1><p class="brand-subtitle">Urology Board Academy</p></div></div><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
 <div id="appMenuBackdrop" onclick="closeAppMenu()" aria-hidden="true"></div>
 <aside id="appMenu" aria-label="Main navigation" aria-hidden="true">
  <div class="menu-heading"><h2>Navigation</h2><button class="secondary menu-close" type="button" onclick="closeAppMenu()" aria-label="Close menu">✕</button></div>

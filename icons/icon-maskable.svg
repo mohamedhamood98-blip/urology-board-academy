@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="UroExpert — stylized urinary system">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123653"/>
+      <stop offset="1" stop-color="#071C31"/>
+    </linearGradient>
+    <linearGradient id="left" x1="0" y1="0" x2=".9" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#B7F1E7"/>
+    </linearGradient>
+    <linearGradient id="right" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#81F4D9"/>
+      <stop offset="1" stop-color="#24B6BB"/>
+    </linearGradient>
+    <linearGradient id="bladder" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8DEEDD"/>
+      <stop offset="1" stop-color="#29BEBD"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <path d="M187 214 C221 231 229 267 235 311 M325 214 C291 231 283 267 277 311" fill="none" stroke="#63DCCE" stroke-width="20" stroke-linecap="round"/>
+  <path fill="url(#left)" d="M185 117 C145 99 99 130 89 184 C77 242 101 290 143 305 C177 317 207 299 211 269 C214 248 202 234 187 220 C172 206 171 189 185 175 C207 154 207 127 185 117Z"/>
+  <path fill="url(#right)" d="M327 117 C367 99 413 130 423 184 C435 242 411 290 369 305 C335 317 305 299 301 269 C298 248 310 234 325 220 C340 206 341 189 327 175 C305 154 305 127 327 117Z"/>
+  <path d="M213 320 C224 308 239 310 256 310 C273 310 288 308 299 320 C316 340 298 370 274 376 L268 390 C263 400 249 400 244 390 L238 376 C214 370 196 340 213 320Z" fill="url(#bladder)"/>
+  <path d="M230 339 Q256 350 282 339" fill="none" stroke="#FFFFFF" stroke-width="8" stroke-linecap="round" opacity=".64"/>
+</svg>

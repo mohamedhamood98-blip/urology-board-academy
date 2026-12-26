@@ -1,6 +1,6 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v70";
-const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE_NAME = CACHE_PREFIX + "v71";
+const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon.svg?v=71", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
 self.addEventListener("install", event => {
