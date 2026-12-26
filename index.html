@@ -587,6 +587,20 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 @media(max-width:650px){.analytics-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-controls{grid-template-columns:1fr 1fr}.analytics-controls input{grid-column:1/-1}.analytics-period button{font-size:14px}.analytics-stat{padding:12px}.analytics-exam-stats .analytics-stat{padding:9px 5px}.analytics-exam-stats .analytics-stat>strong{font-size:25px}.analytics-exam-stats .analytics-stat>span{font-size:12px}.analytics-priority strong,.analytics-chapter strong{font-size:17px}}
 @media(max-width:360px){.analytics-controls{grid-template-columns:1fr}.analytics-priority button,.analytics-chapter button{min-width:62px;padding:7px;font-size:14px}.analytics-period button{font-size:12px}}
 
+
+/* Update 16: responsive board study plan */
+.study-plan-page,.study-plan-results{display:grid;gap:14px;min-width:0}
+.plan-form{display:grid;gap:12px}
+.plan-field{display:grid;gap:6px;font-weight:600;min-width:0}
+.plan-field input,.plan-field select{width:100%;min-width:0;box-sizing:border-box;font-size:17px;min-height:48px}
+.plan-weekdays{border:1px solid var(--border);border-radius:12px;padding:10px;display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;min-width:0}
+.plan-weekdays legend{font-weight:600}
+.plan-day-check{display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--border);border-radius:10px;padding:9px 5px;min-height:44px;box-sizing:border-box}
+.plan-day-check input{width:18px;height:18px;margin:0;accent-color:#2563eb}
+.plan-day{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--border);flex-wrap:wrap}
+.plan-notice{padding:14px;border:1px solid var(--border);background:var(--surface);border-radius:12px;line-height:1.5;font-weight:600}
+.study-plan-page button{min-height:48px;font-size:16px}
+@media(max-width:480px){.study-plan-page .analytics-priority{align-items:stretch;flex-direction:column}.study-plan-page .analytics-priority button{width:100%}}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -605,6 +619,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
  <button class="secondary" type="button" onclick="menuAction(showAnalytics)">Performance Analytics</button>
+ <button class="secondary" type="button" onclick="menuAction(showStudyPlan)">My Board Study Plan</button>
  <button class="secondary" type="button" onclick="menuAction(showSmartRevision)">Smart Revision</button>
  <button class="secondary" type="button" onclick="menuAction(showMockExam)">Mock Exams</button>
  <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
@@ -622,6 +637,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 <footer>© 2026 Urology Board Academy</footer>
 <script src="./mock-exam.js"></script>
 <script src="./analytics.js"></script>
+<script src="./study-plan.js"></script>
 <script>
 const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
@@ -924,7 +940,7 @@ async function showStudyDashboard(){
   status.textContent=attempts.length?"Results from your recorded answers.":"No answers recorded yet. Choose a source to begin.";
   renderPerformanceStats(panel,attempts);
   if(attempts.length&&attempts[0].answered_at)panel.append(el("p","muted","Last recorded answer: "+new Date(attempts[0].answered_at).toLocaleString()));
-  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();actions.append(review,practice,mock,analytics);panel.append(actions);
+  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();const plan=el("button","secondary","My Board Study Plan");plan.onclick=()=>showStudyPlan();actions.append(review,practice,mock,analytics,plan);panel.append(actions);
  }catch(error){message(status,"Study activity unavailable: "+(error?.message||String(error)),true);const retry=el("button","secondary","Retry");retry.onclick=showStudyDashboard;panel.append(retry,practice)}
 }
 async function showHomeDashboard(){
@@ -934,7 +950,7 @@ async function showHomeDashboard(){
  const hero=el("section","hero-card");
  hero.append(el("h2","","Master urology, one question at a time."),el("p","","Practice board-style questions, explore trusted study sources, and track your progress."));
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
- practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();actions.append(practice,dashboard,mock,analytics);hero.append(actions);root.append(hero);
+ practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();const plan=el("button","secondary","My Board Study Plan");plan.onclick=()=>showStudyPlan();actions.append(practice,dashboard,mock,analytics,plan);hero.append(actions);root.append(hero);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
@@ -1476,6 +1492,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  const savedAnswers=new Map();
  const {data:savedRows,error:savedRowsError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,is_correct,answered_at").eq("user_id",studentUser.id).in("question_id",questions.map(q=>q.id)).order("answered_at",{ascending:false});
  if(reviewMode){/* review never restores locked answers */}else if(savedRowsError)console.warn("Could not restore saved MCQ answers:",savedRowsError.message);else (savedRows||[]).forEach(row=>{if(!savedAnswers.has(row.question_id)&&row.selected_choice_id){savedAnswers.set(row.question_id,row);const savedIndex=questions.findIndex(q=>q.id===row.question_id);if(savedIndex>=0)questionResults[savedIndex]=!!row.is_correct}});
+ if(!reviewMode&&studyOptions.startUnanswered&&!focusQuestionId&&!savedRowsError){const first=questions.findIndex(q=>!savedAnswers.has(q.id));if(first>=0)index=first;}
  const toolbar=el("div","mcq-utility-bar");const toolActions=el("div","mcq-utility-actions");
  const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=()=>{document.body.classList.remove("mcq-focus-mode");returnAction()};
  const bookmarkTool=el("button","mcq-tool","☆");bookmarkTool.type="button";bookmarkTool.title="Bookmark this question";bookmarkTool.setAttribute("aria-label","Bookmark this question");bookmarkTool.onclick=()=>{toggleCurrentBookmark();const saved=getBookmarks().some(item=>item.questionId===currentBookmark?.questionId);bookmarkTool.textContent=saved?"★":"☆";bookmarkTool.classList.toggle("saved",saved);bookmarkTool.title=saved?"Remove bookmark":"Bookmark this question"};
