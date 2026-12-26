@@ -56,7 +56,7 @@ begin
  perform set_config('request.jwt.claim.sub',v_uid::text,true);
  v_result:=public.uroexpert_mock_exam('finish',p_session=>v_id);
  if v_result->>'finished_at' is null or not (v_result->'questions'->0 ? 'correct_choice_id') then raise exception 'Result missing'; end if;
- if (v_result->>'correct')::int <> case when v_result->'questions'->0->>'correct_choice_id'=v_choice::text then 1 else 0 end then raise exception 'Incorrect score'; end if;
+ if (v_result->>'correct')::int <> (case when v_result->'questions'->0->>'correct_choice_id'=v_choice::text then 1 else 0 end) then raise exception 'Incorrect score'; end if;
  -- An answer edit after finish must not change the saved score/answer.
  v_result:=public.uroexpert_mock_exam('answer',p_session=>v_id,p_question=>v_q,p_choice=>null);
  if v_result->'answers'->>v_q::text is distinct from v_choice::text then raise exception 'Closed exam changed'; end if;
