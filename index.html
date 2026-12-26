@@ -1061,15 +1061,18 @@ async function loadPartExam(chapters,partTitle){
 const AUA_PDF_PAGE_BY_QUESTION=Object.freeze({"10":7,"19":14,"23":17,"34":25,"35":26,"47":35,"64":47,"78":56,"80":58,"89":64,"110":78,"113":80,"115":82,"120":86,"138":99,"145":105});
 const AUA_PDF_IMAGE_BOXES=Object.freeze({"10":[[74.234,462.628,388.674,709.478]],"19":[[72,275.54,540,485.29]],"23":[[74.234,369.298,335.631,555.305],[348,371.007,588.345,551.959]],"34":[[72,299.089,326.492,553.586]],"35":[[333,264.495,583.497,514.996],[63.5,260.998,309.993,507.496]],"47":[[148,475.224,391.919,719.074],[319.5,242.334,539.997,462.829],[70,244.886,285.564,460.425]],"64":[[74.234,392.408,323.236,555.913],[346,387.01,570.852,556.108]],"78":[[72,260.41,295.142,526.406],[374.5,236.895,568.034,534.045]],"80":[[74.234,72.005,323.746,249.498],[72,283.172,321.512,457.171],[337.5,72.505,587.012,249.998]],"89":[[74.234,400.411,368.82,642.346]],"110":[[72,267.984,397.008,539.469]],"113":[[72,72,279.001,332.996],[334,72.442,544.221,331.701]],"115":[[72,259.99,302.951,497.226]],"120":[[72,71.998,286.711,301.471]],"138":[[52,71.99,317.595,260.985],[329,72.002,586.479,258.998]],"145":[[74.234,267.988,282.246,524.491]]});
 let auaPdfUrlPromise=null,auaPdfDocumentPromise=null,auaPdfScriptPromise=null;
-async function loadAuaPdfDocument(){
+async function ensureAuaPdfJs(){
  if(!window.pdfjsLib){
   if(!auaPdfScriptPromise)auaPdfScriptPromise=new Promise((resolve,reject)=>{
    const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js";
    script.onload=resolve;script.onerror=()=>reject(new Error("Could not load the PDF viewer library."));document.head.append(script);
   });
-  await auaPdfScriptPromise;
+  try{await auaPdfScriptPromise}catch(error){auaPdfScriptPromise=null;throw error}
  }
  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+}
+async function loadAuaPdfDocument(){
+ await ensureAuaPdfJs();
  if(!auaPdfUrlPromise)auaPdfUrlPromise=(async()=>{
   const {data,error}=await db.storage.from("academy-resources").createSignedUrl("aua-2026/AUA 2026 refined.pdf/AUA 2026 refined.pdf",3600);
   if(error||!data?.signedUrl)throw error||new Error("Could not create a secure link to the original AUA PDF.");
@@ -1115,6 +1118,60 @@ async function renderAuaOriginalPdfPage(container,questionNumber){
  }
 }
 
+// AUA SASP 2000–2022: page-and-box references only. The original PDF remains in Supabase Storage.
+const SASP_PDF_PATH="AUA 2000-2022 SASP.pdf";
+const SASP_PDF_FIGURES=Object.freeze({"028a2a56-6dd1-53e2-90d3-3242dedc4c8c":[2009,17,182,[[36.0,683.93,169.656,781.043]]],"02e73d32-96cc-5af9-a98e-c7046e20e8d1":[2003,30,66,[[36.0,31.934,215.456,173.454]]],"066905d3-5e89-5c54-ada8-4811bcc09f2e":[2015,51,339,[[36.0,21.612,167.929,137.951]]],"06afa0b4-ebe2-5c8c-93a5-168e1ac4855e":[2012,61,259,[[36.0,164.41,172.448,266.476]]],"072e6df7-a647-5189-a08f-1078ee27f90d":[2017,6,386,[[304.9,705.701,400.871,780.989],[401.6,700.012,470.235,780.54]]],"0be45457-24d1-5069-bb58-1ba1de6bb62c":[2008,17,162,[[36.0,104.404,158.408,228.647]]],"0bea7c0f-2157-53d4-94dd-a075beaefb24":[2016,68,368,[[36.0,521.47,172.366,598.474]]],"0c0078f3-1eeb-505a-9a94-de03749bf704":[2010,56,211,[[36.0,378.649,146.77,461.503],[147.55,380.506,264.239,460.841]]],"0e81184a-1be2-53ba-8992-ef088b47aa57":[2020,12,470,[[36.0,57.303,199.919,173.652]]],"0e9c55ab-3d31-5589-892f-6c3c2656a03d":[2017,63,396,[[304.9,688.073,386.856,799.38]]],"1078d371-77c0-5109-ad3b-1bd2276066d4":[2009,62,188,[[304.9,352.771,423.965,428.071],[424.9,354.264,544.85,428.072],[304.9,428.079,454.738,521.722]]],"10c6d88f-d43e-50f5-855b-0bc0b033f8b1":[2015,28,334,[[304.9,445.91,501.835,533.664]]],"15b03628-a178-564e-9315-8514fbee8e24":[2013,10,276,[[304.9,604.785,434.388,706.079]]],"16bb6d4b-4fec-5297-b70f-49864a22a7a4":[2006,11,121,[[36.0,519.763,137.029,620.36],[138.0,518.354,238.206,619.909],[36.0,620.367,137.068,715.759]]],"17bda9d1-82b8-5088-8625-734d11b55ab0":[2014,5,302,[[304.9,414.351,419.743,505.588],[421.9,417.15,537.197,505.841]]],"1c869886-7d93-585e-a4b0-305345d83421":[2017,18,389,[[36.0,21.594,191.197,139.604]]],"1d28d7bc-9d9f-5d79-ba99-3a357663dcdb":[2003,6,62,[[304.9,518.346,423.267,682.218]]],"22c0e5ed-2dcd-5595-a7c5-5b5aee7e3e2b":[2016,16,358,[[36.0,330.946,158.39,427.317],[159.1,319.123,260.066,427.323]]],"22d11fac-6977-5c32-a6c9-e46f623c807d":[2011,25,230,[[304.9,253.782,421.214,313.725],[424.15,249.276,533.218,313.025],[304.9,313.773,450.326,409.172]]],"22f7e236-28a0-5f1a-9c8f-b7abb029f85e":[2014,50,311,[[36.0,116.808,227.148,213.754]]],"230eb71b-3860-59e0-8d29-07b17e30a62f":[2017,57,395,[[304.9,545.293,402.173,656.565],[402.4,566.586,520.779,656.126]]],"237ef7c3-8501-5cb3-ab68-0488a63b6a33":[2019,33,446,[[304.9,331.035,412.499,447.388]]],"24921909-c6a6-5487-b8f3-a84b4313ef59":[2003,63,69,[[304.9,529.729,470.633,656.343]]],"2610c61d-7e35-51dc-a043-570752e0649f":[2012,50,257,[[36.0,438.158,149.244,519.324]]],"26694a17-d81b-5897-8055-2e4ddfaf46d1":[2016,102,375,[[304.9,465.516,414.72,553.814],[415.9,461.965,532.684,554.014],[304.9,555.556,437.218,658.308]]],"287c69f5-8f78-56ca-9ee2-aa3869a4ce2d":[2021,83,511,[[308.35,377.77,573.85,583.27]]],"2b36b16a-58ee-5319-b39b-54b63e273698":[2018,40,421,[[36.0,23.54,159.432,105.549],[160.5,21.609,276.007,106.052]]],"2baa6f56-751d-511d-847b-93579c9f9cdb":[2010,34,207,[[36.0,533.38,102.245,609.201]]],"2c7646db-aed1-58fe-afde-d00a9f6722e7":[2003,12,63,[[304.9,145.782,468.544,266.198]]],"3132fa38-4763-5c4a-a430-b007c088136b":[2003,57,69,[[36.0,145.805,221.028,288.195]]],"3a816171-6e72-5768-baf8-38d12a1ca822":[2018,51,422,[[304.9,512.578,421.189,597.916],[421.9,509.573,541.279,597.87]]],"3b11e7da-fc7a-5568-b8cc-a96abed3025f":[2019,72,453,[[304.9,378.645,449.879,497.525]]],"3fb6f453-97cb-5241-9774-9c10c88a7a01":[2011,32,231,[[304.9,280.344,417.847,369.034]]],"43318e61-0a19-5296-afc1-ff91b33f8647":[2019,61,451,[[304.9,580.981,457.001,670.979]]],"47c5e890-09a3-589e-9780-1358c19c5ee7":[2018,6,414,[[304.9,580.963,405.359,675.406],[405.85,580.966,526.456,674.815],[304.9,688.938,437.098,799.128]]],"57677c95-37c5-5785-b710-5aa246fa7df6":[2016,39,362,[[304.9,259.644,446.595,375.972]]],"5bb500f0-6468-58ae-b814-10c5585d211f":[2020,23,472,[[36.0,23.106,148.141,129.386],[148.5,21.599,258.158,129.577]]],"60ef6dca-e777-5ed9-8c73-19946edc88d2":[2021,39,503,[[28.35,527.26,293.85,729.51]]],"63799fba-e80e-589d-b89b-438e28128592":[2007,29,142,[[304.9,633.296,456.536,725.341],[456.95,621.856,544.191,724.857]]],"64f6b632-54aa-5378-a971-7410c9325e9b":[2018,95,430,[[304.9,295.344,424.487,395.487],[425.15,314.841,547.0,395.184]]],"6749cd33-fc84-5ebf-a4c6-3044ec67d27a":[2016,62,367,[[36.0,283.43,147.089,393.086]]],"675744f3-9a81-5a41-b349-8fce16d77eea":[2005,28,102,[[304.9,604.775,426.953,686.779]]],"68b9ef2a-e143-5436-823b-1e9c7cf21cb9":[2012,6,249,[[304.9,499.167,423.612,581.163],[423.95,497.663,538.604,581.159],[304.9,583.216,443.075,681.143]]],"68bcc915-3460-5deb-be43-b4c98f5f9632":[2019,44,448,[[304.9,188.229,432.979,312.108]]],"6c7382ec-e692-5fdf-8e2c-639e7e539903":[2003,18,64,[[304.9,21.596,470.698,136.279]]],"6de4aed9-07c4-5ab7-98f6-19c2cf3267b3":[2003,24,65,[[36.0,518.354,203.01,631.483]]],"747ec334-9e8b-591f-8cc1-4c47da2e93df":[2016,27,360,[[36.0,331.054,142.829,492.037]]],"77da639e-a000-52cc-8ff7-5bd5b703f687":[2016,33,361,[[304.9,21.605,410.528,139.895],[410.55,24.591,528.661,149.945],[304.9,141.672,419.424,273.886]]],"79e6c4b7-5058-5b39-894c-25b3c0ac4485":[2000,97,15,[[36.0,569.07,162.587,694.414]]],"7c9f6d0a-d457-509c-8cdc-70735ab98774":[2018,23,417,[[304.9,509.577,395.913,631.989],[396.5,511.077,512.761,632.415]]],"7d30d9f3-4a06-5d42-b844-d35d0d0932ad":[2010,50,210,[[36.0,346.248,147.654,410.54],[148.5,342.942,260.245,410.744]]],"7f1d877f-de00-571c-802b-620cf537b90f":[2020,34,474,[[36.0,21.599,153.414,107.801],[154.5,22.303,265.764,107.595]]],"81971a0d-da88-5822-a507-aeaf3f96e235":[2007,51,146,[[36.0,64.602,161.015,149.106],[162.45,21.591,273.477,148.817]]],"83273350-9bef-5495-b8fe-5b42ada05da5":[2019,6,442,[[36.0,235.833,160.659,337.095],[162.0,245.668,279.136,337.833]]],"83745405-b2a8-5e69-b16f-8859b169f92f":[2021,122,519,[[308.35,216.79,463.9,475.01]]],"83b5d79d-de06-5cd6-a581-6a67a6f40673":[2015,17,332,[[304.9,445.905,427.078,549.704],[427.9,452.217,546.07,549.257]]],"8a64487a-b20e-5186-91f0-1ac4200297e8":[2017,12,388,[[36.0,21.599,165.391,104.445]]],"8e64d670-6990-5646-b28d-3bdb93846bea":[2010,40,208,[[304.9,69.185,393.348,176.31],[393.6,81.871,513.268,175.916]]],"8eceb5a2-fdfa-5105-9388-c4abcbd0928f":[2017,46,393,[[304.9,676.891,415.37,760.536],[415.9,676.187,532.142,760.89]]],"93b57753-9081-50a3-b8ea-d5e40e4d97f3":[2009,28,183,[[304.9,673.592,411.501,756.551],[412.05,673.594,520.919,756.54]]],"95881053-66d0-513c-800b-c432280cd6f4":[2012,17,251,[[304.9,438.153,417.104,536.908],[417.75,440.809,542.685,537.125]]],"95b29017-c5bd-58f3-85c1-9a9ab48d258b":[2021,72,509,[[308.35,21.3,574.1,210.55]]],"987a6898-7c78-52e9-99cb-8a911ad2ec90":[2021,50,505,[[28.35,423.77,293.6,640.27]]],"994d5ef1-3651-5204-9323-e45ef4dcf7d3":[2012,39,255,[[36.0,628.582,182.5,733.231]]],"9a3eba07-e7cb-547d-9f96-be3527e1a88c":[2016,91,373,[[36.0,271.528,181.943,372.826]]],"9ae62ecb-e0f7-590c-84c9-789f9341fb54":[2017,80,400,[[36.0,21.587,126.989,114.496],[127.5,23.112,201.833,114.55]]],"9f171487-f9a3-501c-b485-c50e973aa308":[2018,29,419,[[36.0,21.596,160.408,192.345]]],"a0a53447-123a-5279-a20d-5e6aabb5eb6f":[2018,12,415,[[304.9,699.989,476.101,825.242]]],"a3bd5ee0-9302-5a9d-9290-353ae1056e12":[2019,17,443,[[304.9,734.739,427.037,824.536],[427.95,723.785,528.118,824.75]]],"a6e0e79f-48b1-53ca-9959-1e79f7d09426":[2007,40,144,[[36.0,601.159,147.231,687.482],[148.5,605.508,268.165,688.151]]],"a8418012-2e65-5e26-a954-089d4dd1e954":[2016,45,363,[[304.9,557.172,446.41,661.829]]],"a8896ae5-e197-512d-8fdb-2836dbf6c8c9":[2007,23,142,[[36.0,104.392,181.848,192.29]]],"aabd6675-aa65-5a24-9643-a9f9594988fc":[2014,39,309,[[36.0,426.249,161.304,523.055]]],"ab7106f0-5ac5-576e-9e78-637f12f0f402":[2020,45,476,[[36.0,405.457,126.731,517.607],[127.5,402.444,225.757,517.905]]],"ac8b5cc1-56ed-567d-ae7d-06809d0005fa":[2011,6,227,[[304.9,342.408,391.158,467.605],[391.95,373.083,499.146,467.617]]],"ae0f7f74-25b6-5c21-8c1d-2306ec395ec8":[2021,100,515,[[28.35,67.3,294.1,209.05]]],"ae9ca855-2189-59f1-a6f1-b759925d9456":[2020,56,478,[[36.0,128.718,149.726,235.833],[150.65,130.419,268.335,235.86]]],"aed63019-8146-57c8-a6ef-b3f1c09d8ee1":[2010,6,202,[[304.9,354.849,426.098,435.188],[426.4,354.852,533.432,435.203]]],"b5d57d69-28dd-5567-a0a0-72b79052ff4c":[2016,51,365,[[36.0,140.609,179.966,242.473]]],"b641fc55-77e1-58ce-97f4-33b2193e2f5f":[2009,45,186,[[36.0,435.581,137.302,571.97]]],"b74082ea-746f-5265-aa57-60b9bc05f639":[2016,6,355,[[304.9,723.788,420.343,814.986],[420.4,726.803,536.405,814.601]]],"b8e66092-f31c-5ef9-9532-5ea8972ec642":[2008,6,160,[[304.9,394.189,437.742,489.271]]],"b9469932-ef37-50f1-ad71-bb128b20220b":[2010,23,205,[[36.0,545.261,129.079,656.568],[129.1,545.293,234.389,656.565]]],"bb4f6378-b3ea-5e79-af9f-49754069c61a":[2003,32,66,[[36.0,603.439,203.324,730.697]]],"bb7b2219-df6e-57b9-9c72-4d6010af75b1":[2017,69,398,[[36.0,164.423,159.154,266.517]]],"bc65a445-4e61-5762-a195-822302817d38":[2017,103,404,[[36.0,521.473,156.952,615.198],[157.9,521.459,256.137,615.193]]],"bd18b186-c358-54c1-aff3-e1d31ce44190":[2001,25,26,[[304.9,57.313,408.647,173.649]]],"bd5c7370-c455-5903-8036-0efe2f21093d":[2014,16,304,[[304.9,485.768,404.984,575.311],[405.4,487.265,531.234,575.34]]],"be227b03-d839-5e8b-b50a-352060c6cf80":[2020,67,480,[[36.0,33.514,216.385,147.543]]],"bede7c87-9180-5c7a-9058-899e150cc863":[2016,74,369,[[304.9,21.6,454.275,113.604]]],"c049734b-4927-5977-8b9a-360826c98050":[2007,12,140,[[304.9,207.868,457.033,323.383]]],"c138a864-46a1-5696-bade-d54acf9cdeff":[2021,111,517,[[28.35,412.27,293.6,579.02]]],"c22bc932-bb99-508f-a951-d28820014ad4":[2005,17,101,[[36.0,569.074,128.327,659.095]]],"c6bdca08-12bc-5492-bdd6-b6f170c7e8d8":[2005,6,99,[[304.9,378.657,411.415,482.446]]],"c78dc46f-448b-52f8-97fe-d5a9f61dcf3e":[2018,79,427,[[304.9,735.708,484.818,818.405]]],"c8ac2e9b-2bc1-53d9-be8f-d2b62d9211a0":[2018,57,423,[[304.9,616.687,454.417,728.635]]],"cbbf64ef-c0d0-5a08-9c64-58c9a78403be":[2004,38,85,[[36.0,539.068,235.362,700.797]]],"d2acc728-99ec-51ea-be3d-5ab3a943db9b":[2017,87,401,[[36.0,116.817,152.188,255.746]]],"d47953d8-9241-559b-81df-5381b3a0364b":[2015,6,331,[[36.0,31.944,151.609,188.435],[153.05,34.737,266.549,188.492]]],"d729d668-5d5c-5bea-afd7-fd85806185a6":[2013,32,280,[[304.9,521.479,450.159,626.1]]],"d89cc63e-bca6-5b2d-b423-b57e32ab4b7c":[2019,55,450,[[304.9,200.098,421.354,319.816]]],"db1beed2-0528-5fd4-9a3a-b0ecbbcccc69":[2017,29,391,[[36.0,79.851,151.86,170.243],[152.15,57.291,259.445,170.248]]],"dbc63b26-be08-51aa-aec2-0c0cfc1c4604":[2013,21,279,[[36.0,33.521,155.908,147.325],[157.5,64.641,278.495,147.504]]],"e0119701-93de-5d0d-b8f6-7f09aa55312b":[2015,38,336,[[304.9,683.945,449.82,796.097]]],"e5880ab1-80d0-58f4-82c8-2aa9864faa8a":[2012,28,253,[[304.9,21.605,404.769,103.002]]],"e6010464-4b6e-56a1-bee4-04f0c43f1619":[2021,6,497,[[28.35,32.8,260.95,409.36]]],"e86f8898-b0cd-51a1-870f-67139c2a7a46":[2005,39,104,[[36.0,676.171,147.364,766.59]]],"ea4d4a93-7f85-522a-aea4-f629a6b9ded0":[2016,85,371,[[304.9,247.733,461.354,332.222]]],"ea97f85f-e0cf-54b3-85a0-5d6ac1bc4c6e":[2000,20,4,[[304.9,21.62,424.825,191.731]]],"eb30437d-af0e-5873-9fd7-ccbb45c96665":[2014,22,306,[[36.0,21.605,147.063,130.509]]],"ebfc2de1-ce12-50c9-a7e0-f4d4ef18aacd":[2018,68,426,[[36.0,21.6,159.881,92.746],[160.5,21.791,234.95,92.751]]],"ec41d567-c140-5c44-82ae-171ef88496b0":[2020,78,481,[[304.9,521.484,418.957,615.717]]],"eccf3b28-a818-5366-aabb-66dbc8fe308e":[2016,118,379,[[36.0,140.606,155.671,234.575],[156.0,143.621,274.664,234.725]]],"f07a5602-3960-5015-ab1f-d4ba2b848c52":[2014,33,308,[[36.0,342.945,134.817,452.598]]],"f0a94186-6387-520c-bb48-c6ddf15101f8":[2017,35,392,[[36.0,21.579,156.838,136.247]]],"f177689b-aace-55cd-bbf2-026dfd9dbcc2":[2017,97,403,[[36.0,33.503,159.774,153.173]]],"f3bf1e5e-c594-5334-8b28-713e34ae8ff6":[2020,6,468,[[304.9,570.769,408.718,659.473],[410.188,569.077,527.9,659.463]]],"f52a87f9-c9a2-5626-a7e5-843717b7d2ff":[2007,6,139,[[304.9,302.234,470.831,426.129]]],"f97ebf42-3f56-50a8-8f59-cde17074248e":[2009,6,180,[[304.9,469.722,428.804,555.966]]],"fd85df35-01db-5e81-8deb-205ef872a805":[2010,17,204,[[36.0,580.969,213.113,708.449]]]});
+function hasSaspFigure(questionId){return Object.prototype.hasOwnProperty.call(SASP_PDF_FIGURES,questionId)}
+let saspPdfDocumentPromise=null,saspPdfExpiresAt=0;
+async function loadSaspPdfDocument(){
+ await ensureAuaPdfJs();
+ if(!saspPdfDocumentPromise||Date.now()>=saspPdfExpiresAt){
+  saspPdfExpiresAt=Date.now()+50*60*1000;
+  saspPdfDocumentPromise=(async()=>{
+   const {data,error}=await db.storage.from("academy-resources").createSignedUrl(SASP_PDF_PATH,3600);
+   if(error||!data?.signedUrl)throw error||new Error("Could not create a secure source PDF link.");
+   return window.pdfjsLib.getDocument({url:data.signedUrl}).promise;
+  })();
+ }
+ const pending=saspPdfDocumentPromise;
+ try{return await pending}catch(error){if(saspPdfDocumentPromise===pending){saspPdfDocumentPromise=null;saspPdfExpiresAt=0}throw error}
+}
+async function renderSaspFigure(container,questionId){
+ if(!hasSaspFigure(questionId))return false;
+ const [year,questionNumber,pageNumber,boxes]=SASP_PDF_FIGURES[questionId];
+ container.hidden=false;container.replaceChildren(el("p","muted","Loading original AUA figure…"));
+ let pageCanvas=null,page=null;
+ try{
+  const pdf=await loadSaspPdfDocument();if(!container.isConnected)return true;
+  page=await pdf.getPage(pageNumber);if(!container.isConnected)return true;
+  // Source boxes use top-left page coordinates; all SASP pages are unrotated.
+  const scale=2.5,viewport=page.getViewport({scale});
+  pageCanvas=document.createElement("canvas");pageCanvas.width=Math.ceil(viewport.width);pageCanvas.height=Math.ceil(viewport.height);
+  await page.render({canvasContext:pageCanvas.getContext("2d"),viewport}).promise;
+  if(!container.isConnected)return true;
+  const figures=boxes.map((box,index)=>{
+   const [x0,y0,x1,y1]=box,left=Math.max(0,Math.floor(x0*scale)),top=Math.max(0,Math.floor(y0*scale));
+   const right=Math.min(pageCanvas.width,Math.ceil(x1*scale)),bottom=Math.min(pageCanvas.height,Math.ceil(y1*scale));
+   const crop=document.createElement("canvas");crop.width=Math.max(1,right-left);crop.height=Math.max(1,bottom-top);
+   crop.getContext("2d").drawImage(pageCanvas,left,top,crop.width,crop.height,0,0,crop.width,crop.height);
+   crop.style.width="100%";crop.style.height="auto";crop.tabIndex=0;crop.setAttribute("role","button");
+   crop.setAttribute("aria-label","Enlarge original AUA "+year+" figure "+(index+1)+" for question "+questionNumber);
+   crop.onclick=()=>openStudyImage(crop);crop.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(crop)}};
+   return crop;
+  });
+  container.replaceChildren(...figures,el("figcaption","","Original AUA "+year+" · PDF page "+pageNumber));
+ }catch(error){
+  saspPdfDocumentPromise=null;saspPdfExpiresAt=0;
+  if(container.isConnected){const retry=el("button","secondary","Retry loading figure");retry.type="button";retry.onclick=()=>renderSaspFigure(container,questionId);container.replaceChildren(el("p","muted","The source figure could not be loaded. Check your connection."),retry)}
+ }finally{if(pageCanvas){pageCanvas.width=0;pageCanvas.height=0}if(page?.cleanup)page.cleanup()}
+ return true;
+}
+function saspResourcePage(resource){
+ if(resource.file_url!==SASP_PDF_PATH)return null;
+ const match=String(resource.title||"").match(/PDF pages (\d+)–(\d+)$/);
+ return match?Number(match[1]):null;
+}
+
 async function openPdfResource(resource,status){
  const popup=window.open("about:blank","_blank");
  if(!popup){message(status,"Your browser blocked the PDF window. Allow pop-ups for this site and try again.",true);return}
@@ -1123,7 +1180,8 @@ async function openPdfResource(resource,status){
  try{
   const {data,error}=await db.storage.from("academy-resources").createSignedUrl(resource.file_url,600);
   if(error||!data?.signedUrl)throw error||new Error("Could not create a secure PDF link.");
-  popup.location.href=data.signedUrl;
+  const startPage=saspResourcePage(resource);
+  popup.location.href=data.signedUrl+(startPage?"#page="+startPage:"");
   message(status,"PDF opened. The secure link expires in 10 minutes.");
  }catch(e){popup.close();message(status,"Could not open PDF: "+(e.message||String(e)),true)}
 }
@@ -1298,7 +1356,7 @@ async function showAuaYears(books,back=showHomeDashboard){
  const chapters=entries.flatMap(e=>e.chapters);if(!chapters.length)return;
  const progressStatus=el("p","loading-placeholder","Loading progress…");progressStatus.setAttribute("role","status");view.append(progressStatus);
  const progressTask=(async()=>{try{const r=await loadTopicProgress(chapters);if(!view.isConnected)return;if(r.error){progressStatus.textContent="Progress unavailable.";return}ui.updateProgress(r.progress,r.tracking);progressStatus.remove()}catch(error){if(view.isConnected)progressStatus.textContent="Progress unavailable."}})();
- const resourcesTask=(async()=>{if(!navigator.onLine)return;try{const ids=chapters.map(c=>c.id);const {data,error}=await cachedPublicQuery("aua-annual-resources:"+ids.join(","),()=>db.from("resources").select("id,title,resource_type,file_url,chapter_id").in("chapter_id",ids).eq("is_published",true).order("created_at",{ascending:false}));if(!view.isConnected)return;if(error)throw error;if(data?.length){const section=el("section");section.append(el("h3","","Annual PDF Resources"));for(const r of data)section.append(renderPdfResourceCard(r));view.append(section)}}catch(error){if(view.isConnected)view.append(el("p","muted","Annual PDF resources unavailable."))}})();
+ const resourcesTask=(async()=>{if(!navigator.onLine)return;try{const ids=chapters.map(c=>c.id);const {data,error}=await cachedPublicQuery("aua-annual-resources:"+ids.join(","),()=>db.from("resources").select("id,title,resource_type,file_url,chapter_id").in("chapter_id",ids).eq("is_published",true).order("created_at",{ascending:false}));if(!view.isConnected)return;if(error)throw error;if(data?.length){const section=el("section");section.append(el("h3","","Annual PDF Resources"));for(const r of [...data].sort((a,b)=>String(b.title).localeCompare(String(a.title))))section.append(renderPdfResourceCard(r));view.append(section)}}catch(error){if(view.isConnected)view.append(el("p","muted","Annual PDF resources unavailable."))}})();
  await Promise.allSettled([progressTask,resourcesTask]);
 }
 let chapterListBack=showHomeDashboard;
@@ -1455,6 +1513,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   sourceFigure.replaceWith(figures);sourceFigure=figures;
   (async()=>{
    try{
+    if(hasSaspFigure(q.id)){await renderSaspFigure(figures,q.id);return}
     const {data:imageRows,error:imageRowsError}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");
     if(imageRowsError)throw imageRowsError;if(renderId!==renderVersion||!figures.isConnected)return;
     if(imageRows?.length){

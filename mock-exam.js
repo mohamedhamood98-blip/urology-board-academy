@@ -90,6 +90,7 @@ async function showMockExam(){
 }
 async function mockRenderFigures(container,q){
  try{
+  if(typeof hasSaspFigure==="function"&&hasSaspFigure(q.id)){await renderSaspFigure(container,q.id);return}
   const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");
   if(error)throw error;if(!container.isConnected)return;
   if(data?.length){
