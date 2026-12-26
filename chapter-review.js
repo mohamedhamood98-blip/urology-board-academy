@@ -8,6 +8,49 @@ async function readChapterReviewPoints(chapterId){
 function chapterReviewButton(label,action,style="secondary"){
  const b=el("button",style,label);b.type="button";b.onclick=action;return b;
 }
+/* The supplied Chapter 125 source has a single numbered list. These are
+   explicitly editorial study headings, not additional source statements. */
+const CHAPTER_125_REVIEW_ID="850dbfde-200c-58a2-8921-fea9f8745588";
+function chapterReviewStudyGroups(chapterId,points){
+ if(chapterId!==CHAPTER_125_REVIEW_ID||points.length!==31||!points.every((p,i)=>p.chapter_id===chapterId&&p.point_number===i+1))return null;
+ return [
+  ["Genital trauma — repair and reconstruction",1,6],
+  ["Penile and scrotal trauma",7,11],
+  ["Bladder trauma — symptoms and findings",12,17],
+  ["Bladder trauma — injury types and associated circumstances",18,25],
+  ["Bladder trauma — association and treatment",26,27],
+  ["Urethral trauma",28,31]
+ ].map(([title,first,last])=>({title,points:points.slice(first-1,last)}));
+}
+function renderChapterReviewList(points,showSources=true){
+ const list=el("ol","chapter-review-list");
+ for(const point of points){
+  const li=el("li","chapter-review-point"),num=el("span","chapter-review-number",String(point.point_number));
+  li.setAttribute("value",String(point.point_number));li.append(num,el("div","chapter-review-text",point.review_text));
+  if(showSources&&point.source_reference)li.append(el("small","muted chapter-review-source",point.source_reference));
+  list.append(li);
+ }
+ return list;
+}
+function renderOrganizedChapterReview(view,points,groups){
+ view.append(el("p","muted chapter-review-editorial","Study headings added for organization; all original points and numbering are preserved."));
+ for(const group of groups){
+  const section=el("section","chapter-review-group");section.append(el("h3","chapter-review-group-title",group.title),renderChapterReviewList(group.points,false));view.append(section);
+ }
+ // Consolidate identical page references while retaining every point's provenance.
+ const references=new Map();
+ for(const point of points)if(point.source_reference){
+  if(!references.has(point.source_reference))references.set(point.source_reference,[]);
+  references.get(point.source_reference).push(point.point_number);
+ }
+ const sources=el("details","chapter-review-references");sources.append(el("summary","","Original source and page references"));
+ for(const [reference,numbers] of references){
+  const consecutive=numbers.every((number,i)=>i===0||number===numbers[i-1]+1);
+  const label=numbers.length===1?String(numbers[0]):consecutive?numbers[0]+"–"+numbers[numbers.length-1]:numbers.join(", ");
+  sources.append(el("p","muted","Points "+label+": "+reference));
+ }
+ if(references.size)view.append(sources);
+}
 async function showChapterReview(chapterId,title,backToQuestions,backToChapters,loadedPoints=null){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.dataset.view="chapter-review";content.replaceChildren();
  const view=el("div","chapter-review-page");content.append(view);
@@ -20,7 +63,9 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
   const points=loadedPoints??await readChapterReviewPoints(chapterId);if(!view.isConnected)return;
   status.textContent=points.length?points.length+" review points":"No source review points are published for this chapter.";
   if(points.length){
-   const list=el("ol","chapter-review-list");for(const point of points){const li=el("li","chapter-review-point"),num=el("span","chapter-review-number",String(point.point_number));li.append(num,el("div","chapter-review-text",point.review_text));if(point.source_reference)li.append(el("small","muted chapter-review-source",point.source_reference));list.append(li)}view.append(list);
+   const groups=chapterReviewStudyGroups(chapterId,points);
+   if(groups)renderOrganizedChapterReview(view,points,groups);
+   else view.append(renderChapterReviewList(points));
   }
   view.append(chapterReviewButton("Finish",()=>showChapterResults(chapterId,title,backToQuestions,backToChapters,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points)),"chapter-finish-button"));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
