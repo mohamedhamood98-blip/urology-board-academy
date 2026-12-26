@@ -56,6 +56,7 @@ async function showChapterResults(chapterId,title,backToQuestions,backToChapters
    const stats=el("div","chapter-result-stats");
    for(const [label,value,kind] of [["Correct",result.correct,"correct"],["Incorrect",result.incorrect,"incorrect"],["Unanswered",result.unanswered,"unanswered"],["Accuracy on answered",result.accuracy===null?"—":result.accuracy+"%","accuracy"]]){const box=el("div","chapter-result-stat "+kind);box.append(el("span","muted",label),el("strong","",String(value)));stats.append(box)}view.append(stats);
   }
+  if(result&&result.total>0&&typeof showChapterRetake==="function")view.append(chapterReviewButton("Retake Chapter",()=>showChapterRetake(chapterId,title,retry),"chapter-finish-button"));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
   if(backToReview)view.append(chapterReviewButton("Back to Chapter Review",backToReview));
   if(backToChapters)view.append(chapterReviewButton("Back to chapters",backToChapters,""));

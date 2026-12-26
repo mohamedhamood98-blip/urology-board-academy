@@ -640,6 +640,29 @@ body.dark .chapter-score-value,body.dark .chapter-result-stat.unanswered strong,
 body.dark .mcq-shell .mcq-option.answer-correct .mcq-choice-letter{background:#24684e;color:#d1e1d8;border-color:#367d60}
 body.dark .mcq-shell .mcq-option.answer-incorrect .mcq-choice-letter{background:#885528;color:#f0d6b9;border-color:#a96d39}
 body.dark .chapter-finish-button{background:#145f65;color:#d9dfdf}
+
+/* Free-choice daily MCQ target and separate chapter retakes. */
+.daily-goal-card{display:grid;gap:9px}
+.home-daily-goal{margin:12px 0 18px}
+.daily-goal-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+.daily-goal-heading h3{margin:0;font-size:20px}
+.daily-goal-count{display:flex;align-items:baseline;gap:6px}
+.daily-goal-count strong{font-size:clamp(34px,9vw,50px);line-height:1;color:var(--accent)}
+.daily-goal-count span{font-size:19px}
+.daily-goal-track,.retake-meter{height:13px;border-radius:999px;overflow:hidden;background:var(--border)}
+.daily-goal-track span,.retake-meter span{height:100%;display:block;background:var(--accent);border-radius:999px}
+.daily-goal-achieved{color:#16754c;font-weight:750}
+body.dark .daily-goal-achieved{color:#a6cdb8}
+.retake-session{display:grid;gap:12px}
+.retake-question h3{font-size:clamp(20px,4vw,27px);line-height:1.5}
+.retake-choice{display:flex;align-items:flex-start;gap:10px;border:1px solid var(--border);border-radius:12px;background:var(--item);padding:14px 12px;min-height:58px;margin:8px 0;font-size:clamp(17px,3.8vw,21px);font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+.retake-choice input{width:24px;height:24px;flex:0 0 24px;margin:3px 0 0;accent-color:#168887}
+.retake-choice:has(input:checked){border-color:var(--accent);background:var(--soft)}
+.retake-figure img{max-width:100%;height:auto;max-height:600px;object-fit:contain;display:block;margin:auto;cursor:zoom-in}
+.retake-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.retake-nav button{min-height:50px;margin:0;white-space:normal}
+body.dark .retake-question h3,body.dark .retake-choice,body.dark .daily-goal-card{color:var(--reading-soft)}
+body.dark .mcq-shell .mcq-option.answer-incorrect .mcq-choice-letter{background:#794823;border-color:#9a6338}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -678,6 +701,8 @@ body.dark .chapter-finish-button{background:#145f65;color:#d9dfdf}
 <script src="./analytics.js"></script>
 <script src="./study-plan.js"></script>
 <script src="./chapter-review.js"></script>
+<script src="./chapter-retake.js"></script>
+<script src="./app-navigation.js"></script>
 <script>
 const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
@@ -773,7 +798,7 @@ function leaveStudyArea(){
 
 function setWelcomeVisible(visible){const panel=document.getElementById("welcomePanel");if(panel)panel.style.display=visible?"":"none";}
 function toggleAppMenu(){const menu=document.getElementById("appMenu");if(menu?.classList.contains("open"))closeAppMenu();else openAppMenu()}
-function openAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");if(!menu||!backdrop)return;menu.classList.add("open");backdrop.classList.add("open");menu.setAttribute("aria-hidden","false");backdrop.setAttribute("aria-hidden","false");toggle?.setAttribute("aria-expanded","true")}
+function openAppMenu(){if(typeof armAppBack==="function")armAppBack();const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");if(!menu||!backdrop)return;menu.classList.add("open");backdrop.classList.add("open");menu.setAttribute("aria-hidden","false");backdrop.setAttribute("aria-hidden","false");toggle?.setAttribute("aria-expanded","true")}
 function closeAppMenu(){const menu=document.getElementById("appMenu"),backdrop=document.getElementById("appMenuBackdrop"),toggle=document.getElementById("appMenuToggle");menu?.classList.remove("open");backdrop?.classList.remove("open");menu?.setAttribute("aria-hidden","true");backdrop?.setAttribute("aria-hidden","true");toggle?.setAttribute("aria-expanded","false")}
 function menuAction(action){if(action===downloadOfflineLibrary){openAppMenu();downloadOfflineLibrary();return}closeAppMenu();if(typeof action==="function")action()}
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAppMenu()});
@@ -833,7 +858,7 @@ async function showBookmarkedQuestions(){
 
 let activeBookId=null,activeBookTitle=null,activeChapterId=null,mcqReturnAction=null,mcqReturnLabel="Back",adminUser=null,studentUser=null,activeStudySession=null,studyTicker=null,autoStudyMode=false,studyTransition=false;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-function addViewBack(parent,action,label="Back"){const row=el("div","view-back-row");const btn=el("button","view-back");btn.type="button";const arrow=el("span","back-arrow","←");arrow.setAttribute("aria-hidden","true");btn.append(arrow,document.createTextNode(label));btn.onclick=action;row.append(btn);parent.prepend(row);return row}
+function addViewBack(parent,action,label="Back"){if(typeof registerAppBack==="function")registerAppBack(action);const row=el("div","view-back-row");const btn=el("button","view-back");btn.type="button";const arrow=el("span","back-arrow","←");arrow.setAttribute("aria-hidden","true");btn.append(arrow,document.createTextNode(label));btn.onclick=action;row.append(btn);parent.prepend(row);return row}
 
 function message(target,text,bad=false){target.textContent=text;target.style.color=bad?"#b42318":"#087e8b"}
 async function testConnection(){
@@ -967,6 +992,7 @@ async function showStudyDashboard(){
  addViewBack(content,showHomeDashboard,"Home");
  const panel=el("section","dashboard-tile");panel.append(el("h2","","Study Dashboard"),el("p","muted","Review your recorded practice and continue studying."));
  const status=el("p","muted","Loading your study activity...");status.setAttribute("role","status");panel.append(status);content.append(panel);
+ if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card");panel.append(daily);showDailyGoalCard(daily)}
  const practice=el("button","","Browse question bank");practice.onclick=showQuestionBank;
  try{
   if(!navigator.onLine){status.textContent="You are offline. Connect to the internet to view your account's study activity.";panel.append(practice);return}
@@ -984,6 +1010,7 @@ async function showStudyDashboard(){
  }catch(error){message(status,"Study activity unavailable: "+(error?.message||String(error)),true);const retry=el("button","secondary","Retry");retry.onclick=showStudyDashboard;panel.append(retry,practice)}
 }
 async function showHomeDashboard(){
+ if(typeof registerAppBack==="function")registerAppBack(null);
  setWelcomeVisible(false);hideCurrentBookmark();leaveStudyArea();
  content.dataset.view="home";content.replaceChildren();
  const root=el("div");root.id="homeDashboard";content.append(root);
@@ -991,6 +1018,7 @@ async function showHomeDashboard(){
  hero.append(el("h2","","Master urology, one question at a time."),el("p","","Practice board-style questions, explore trusted study sources, and track your progress."));
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
  practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();const plan=el("button","secondary","My Board Study Plan");plan.onclick=()=>showStudyPlan();actions.append(practice,dashboard,mock,analytics,plan);hero.append(actions);root.append(hero);
+ if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card home-daily-goal");root.append(daily);showDailyGoalCard(daily)}
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
@@ -1073,7 +1101,7 @@ async function loadPartExam(chapters,partTitle){
  const qline=el("h3","mcq-question","");const options=el("div","");const status=el("p","status","");
  const progress=el("div","mcq-progress"),fill=el("span");progress.append(fill);
  const nav=el("div","mcq-navigation");const submit=el("button","","Submit answer"),next=el("button","secondary","Next");
- const back=el("button","secondary","Exit exam");back.onclick=()=>showHomeDashboard();
+ const back=el("button","secondary","Exit exam");back.onclick=()=>showHomeDashboard();if(typeof registerAppBack==="function")registerAppBack(back.onclick);
  nav.append(submit,next);next.classList.add("hidden");
  root.append(heading,info,progress,qline,options,status,nav,back);content.replaceChildren(root);
 
@@ -1107,7 +1135,7 @@ async function loadPartExam(chapters,partTitle){
    if(index<selected.length-1){index++;render();return}
    content.replaceChildren(el("h2","","Exam Results · "+partTitle),el("div","stat","Score: "+score+" / "+answered+" ("+(answered?Math.round(score/answered*100):0)+"%)"),el("p","muted","Unanswered questions: "+(selected.length-answered)));
    answers.forEach((a,i)=>{const card=el("div","item");card.append(el("p","muted","Question "+(i+1)),el("p","",a.question),el("p","", "Your answer: "+a.selected),el("p","", "Correct answer: "+a.correct),el("p","muted",a.explanation));const result=el("strong","",a.isCorrect?"Correct":"Incorrect");result.style.color=a.isCorrect?"#16a34a":"#dc2626";card.prepend(result);content.append(card)});
-   const again=el("button","","Back to Parts");again.onclick=showHomeDashboard;content.append(again);
+   const again=el("button","","Back to Parts");again.onclick=showHomeDashboard;content.append(again);if(typeof registerAppBack==="function")registerAppBack(showHomeDashboard);
   };
  }
  await render();

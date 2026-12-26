@@ -114,6 +114,7 @@ function showMockSession(exam){
  const questions=exam.questions;
  const top=el("div","mock-top"),topActions=el("div","mock-top-actions"),clockEl=el("strong","mock-timer",mockTime(exam.remaining_seconds));clockEl.setAttribute("role","timer");clockEl.setAttribute("aria-label","Time remaining");
  const exit=mockButton("Save & exit","secondary",()=>{if(!busy&&confirm("Exit to Mock Exams? Saved answers are retained and time continues."))showMockExam()});
+ if(typeof registerAppBack==="function")registerAppBack(exit.onclick);
  const theme=mockButton("Theme","secondary",toggleTheme);
  const font=mockButton("Aa","secondary",()=>{fontPanel.hidden=!fontPanel.hidden;font.setAttribute("aria-expanded",String(!fontPanel.hidden))});font.setAttribute("aria-expanded","false");font.setAttribute("aria-label","Adjust question text size");
  const fontPanel=el("div","mock-font");fontPanel.hidden=true;const size=el("input");size.type="range";size.min="15";size.max="30";size.value=String(getMcqFontSize());size.setAttribute("aria-label","Question text size");size.oninput=()=>{applyMcqFontSize(root,Number(size.value));saveMcqFontSize(Number(size.value))};fontPanel.append(el("span","","Text size"),size);
