@@ -545,6 +545,48 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 @media(max-width:600px){.mock-presets,.mock-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mock-top-actions{gap:5px}.mock-top-actions button{padding:8px 9px;font-size:14px}.mock-nav button{font-size:17px}.mock-page{gap:12px}}
 @media(max-width:350px){.mock-nav button{font-size:15px}.mock-timer{padding:6px;font-size:23px}.mock-top-actions button{padding:7px 6px}}
 
+
+/* Advanced performance analytics — responsive, readable and accessible. */
+.analytics-page{max-width:980px;margin:auto;display:grid;gap:14px}
+.analytics-title{font-size:clamp(25px,4vw,34px);letter-spacing:-.02em;margin:0}
+.analytics-page>p{margin:0;line-height:1.55}
+.analytics-page button{font-size:16px;font-weight:700;min-height:48px;border-radius:10px}
+.analytics-period{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;position:sticky;top:0;z-index:20;background:var(--surface);padding:9px 0}
+.analytics-period button{padding:8px 4px;margin:0;font-size:15px;border:1px solid var(--border)}
+.analytics-period button[aria-pressed=true]{background:#087e8b;color:#fff;border-color:#087e8b}
+.analytics-results{display:grid;gap:15px}
+.analytics-stats,.analytics-exam-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.analytics-exam-stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0}
+.analytics-stat{border:1px solid var(--border);background:var(--surface);border-radius:14px;padding:15px;display:flex;flex-direction:column;gap:7px;min-width:0}
+.analytics-stat>strong{font-size:clamp(27px,5vw,39px);font-variant-numeric:tabular-nums;color:#087e8b;line-height:1.12}
+.dark .analytics-stat>strong{color:#5eead4}
+.analytics-stat>span{font-size:14px;font-weight:700;line-height:1.3}
+.analytics-stat>small{font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.analytics-card{padding:clamp(14px,3vw,24px);border:1px solid var(--border);background:var(--surface);border-radius:17px;box-shadow:0 5px 18px #00000009;min-width:0}
+.analytics-card h3{font-size:21px;line-height:1.3;margin:0 0 8px}
+.analytics-card>p{line-height:1.5;margin:6px 0 12px}
+.analytics-priority,.analytics-chapter,.analytics-exam-row{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:14px 0;border-top:1px solid var(--border)}
+.analytics-priority>div,.analytics-chapter>div,.analytics-exam-row>div{flex:1;min-width:0;display:grid;gap:6px}
+.analytics-priority strong,.analytics-chapter strong,.analytics-source>strong{font-size:18px;line-height:1.45;overflow-wrap:anywhere}
+.analytics-priority button,.analytics-chapter button{flex-shrink:0;margin:0;min-width:76px;padding:8px 12px}
+.analytics-source{border-top:1px solid var(--border);padding:14px 0;display:grid;gap:7px}
+.analytics-label{font-size:13px;font-weight:700;color:var(--muted)}
+.analytics-meter{display:flex;align-items:center;gap:9px;min-width:0}
+.analytics-track{display:block;flex:1;height:8px;background:var(--border);border-radius:99px;overflow:hidden}
+.analytics-fill{display:block;height:100%;background:#0d9488;border-radius:99px}
+.analytics-meter>strong{font-size:14px;min-width:42px;text-align:right;font-variant-numeric:tabular-nums}
+.analytics-daily{display:grid;gap:10px}
+.analytics-day{display:grid;grid-template-columns:44px minmax(0,1fr) 66px;gap:7px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.analytics-day-track{height:14px;background:var(--border);border-radius:4px;overflow:hidden}
+.analytics-day-bar{height:100%;display:block;background:#f59e0b;min-width:1px}
+.analytics-day-correct{height:100%;display:block;background:#0d9488}
+.analytics-day strong{text-align:right}
+.analytics-controls{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px}
+.analytics-controls input,.analytics-controls select{min-height:48px;font-size:16px;margin:0}
+.analytics-page button:focus-visible,.analytics-page input:focus-visible,.analytics-page select:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+@media(max-width:650px){.analytics-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.analytics-controls{grid-template-columns:1fr 1fr}.analytics-controls input{grid-column:1/-1}.analytics-period button{font-size:14px}.analytics-stat{padding:12px}.analytics-exam-stats .analytics-stat{padding:9px 5px}.analytics-exam-stats .analytics-stat>strong{font-size:25px}.analytics-exam-stats .analytics-stat>span{font-size:12px}.analytics-priority strong,.analytics-chapter strong{font-size:17px}}
+@media(max-width:360px){.analytics-controls{grid-template-columns:1fr}.analytics-priority button,.analytics-chapter button{min-width:62px;padding:7px;font-size:14px}.analytics-period button{font-size:12px}}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -562,6 +604,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
  <button class="secondary" type="button" onclick="menuAction(showLibrary)">Medical Library</button>
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
+ <button class="secondary" type="button" onclick="menuAction(showAnalytics)">Performance Analytics</button>
  <button class="secondary" type="button" onclick="menuAction(showSmartRevision)">Smart Revision</button>
  <button class="secondary" type="button" onclick="menuAction(showMockExam)">Mock Exams</button>
  <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
@@ -578,6 +621,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 </main>
 <footer>© 2026 Urology Board Academy</footer>
 <script src="./mock-exam.js"></script>
+<script src="./analytics.js"></script>
 <script>
 const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
@@ -880,7 +924,7 @@ async function showStudyDashboard(){
   status.textContent=attempts.length?"Results from your recorded answers.":"No answers recorded yet. Choose a source to begin.";
   renderPerformanceStats(panel,attempts);
   if(attempts.length&&attempts[0].answered_at)panel.append(el("p","muted","Last recorded answer: "+new Date(attempts[0].answered_at).toLocaleString()));
-  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();actions.append(review,practice,mock);panel.append(actions);
+  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();actions.append(review,practice,mock,analytics);panel.append(actions);
  }catch(error){message(status,"Study activity unavailable: "+(error?.message||String(error)),true);const retry=el("button","secondary","Retry");retry.onclick=showStudyDashboard;panel.append(retry,practice)}
 }
 async function showHomeDashboard(){
@@ -890,7 +934,7 @@ async function showHomeDashboard(){
  const hero=el("section","hero-card");
  hero.append(el("h2","","Master urology, one question at a time."),el("p","","Practice board-style questions, explore trusted study sources, and track your progress."));
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
- practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();actions.append(practice,dashboard,mock);hero.append(actions);root.append(hero);
+ practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();actions.append(practice,dashboard,mock,analytics);hero.append(actions);root.append(hero);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
@@ -954,7 +998,7 @@ async function showHomeDashboard(){
    if(!user){const login=el("button","","Sign in to view your performance");login.onclick=()=>showStudentLogin(showHomeDashboard);statsTile.append(el("p","muted","Sign in to save your answers and track progress across devices."),login);return}
    // The detailed, potentially large activity query runs only on the dashboard.
    const details=el("button","secondary","Open study dashboard");details.onclick=showStudyDashboard;
-   statsTile.append(el("p","muted","You're signed in. View your recorded attempts and accuracy."),details);const review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;statsTile.append(review);const last=readStudyLocal(user.id,"resume",null);if(last?.chapterId&&last?.questionId){const resume=el("button","","Continue studying");resume.onclick=()=>loadChapterQuestions(last.chapterId,last.title||"Chapter",last.questionId,showHomeDashboard);statsTile.append(resume)}
+   statsTile.append(el("p","muted","You're signed in. View your recorded attempts and accuracy."),details);const review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();statsTile.append(review,analytics);const last=readStudyLocal(user.id,"resume",null);if(last?.chapterId&&last?.questionId){const resume=el("button","","Continue studying");resume.onclick=()=>loadChapterQuestions(last.chapterId,last.title||"Chapter",last.questionId,showHomeDashboard);statsTile.append(resume)}
   }catch(error){statsStatus.textContent="Performance is unavailable right now."}
  })();
  await Promise.allSettled([catalogTask,statsTask]);
