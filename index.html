@@ -610,6 +610,36 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 .chapter-review-text{white-space:pre-wrap;line-height:1.65;font-size:clamp(17px,2.4vw,21px);overflow-wrap:anywhere}
 .chapter-review-source{grid-column:2;line-height:1.4;overflow-wrap:anywhere}
 .chapter-review-page button{min-height:48px;font-size:16px}
+
+/* Chapter result and large finish action */
+.chapter-finish-button{width:100%;min-height:56px!important;font-size:19px!important;font-weight:750;border-radius:13px}
+.chapter-score-card{display:grid;gap:8px;text-align:center;padding:20px 12px;border:1px solid var(--border);border-radius:16px;background:var(--surface)}
+.chapter-score-value{font-size:clamp(32px,9vw,52px);font-weight:800;line-height:1.1;color:var(--text)}
+.chapter-score-percent{font-size:clamp(25px,6vw,36px);font-weight:750;color:var(--accent)}
+.chapter-result-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.chapter-result-stat{display:grid;gap:6px;border:1px solid var(--border);padding:14px;border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
+.chapter-result-stat strong{font-size:27px;line-height:1.2}
+.chapter-result-stat.correct strong{color:#197a4f}
+.chapter-result-stat.incorrect strong{color:#a94433}
+body.dark .chapter-result-stat.correct strong{color:#a3cbb6}
+body.dark .chapter-result-stat.incorrect strong{color:#d6a19a}
+/* Softer neutral reading text for long dark-mode study sessions. */
+body.dark{--reading-soft:#c5c9cd;--reading-label:#b9c1c6;--reading-success:#a6cdb8;--reading-warning:#d5a19c}
+body.dark .mcq-shell .mcq-question,body.dark .mcq-shell .mcq-option,body.dark .mcq-choice-text,
+body.dark .mock-question-card .mcq-question,body.dark .mock-question-card .mcq-choice-text,
+body.dark .chapter-review-text,body.dark .chapter-review-point,body.dark .chapter-results-page{color:var(--reading-soft)}
+body.dark .mcq-ready .mcq-tool:not(.mcq-tool-score):not(.saved),body.dark .mcq-position-number,
+body.dark .mcq-ready .mcq-navigation button,body.dark .mcq-reading .mcq-notes summary,body.dark .mcq-index-heading,
+body.dark .chapter-review-page>h2,body.dark .chapter-review-page>h3,body.dark .chapter-review-page button{
+ color:var(--reading-soft)}
+body.dark .mcq-shell .mcq-feedback.correct,body.dark .mcq-shell .mcq-feedback.incorrect,
+body.dark .mcq-shell .mcq-feedback.correct .mcq-feedback-explanation,body.dark .mcq-shell .mcq-feedback.incorrect .mcq-feedback-explanation{color:var(--reading-soft)!important}
+body.dark .mcq-shell .mcq-feedback.correct .mcq-feedback-answer,body.dark .mcq-shell .mcq-feedback.correct::first-line{color:var(--reading-success)!important}
+body.dark .mcq-shell .mcq-feedback.incorrect .mcq-feedback-answer.wrong{color:var(--reading-warning)!important}
+body.dark .chapter-score-value,body.dark .chapter-result-stat.unanswered strong,body.dark .chapter-result-stat.accuracy strong{color:var(--reading-soft)}
+body.dark .mcq-shell .mcq-option.answer-correct .mcq-choice-letter{background:#24684e;color:#d1e1d8;border-color:#367d60}
+body.dark .mcq-shell .mcq-option.answer-incorrect .mcq-choice-letter{background:#885528;color:#f0d6b9;border-color:#a96d39}
+body.dark .chapter-finish-button{background:#145f65;color:#d9dfdf}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -1530,8 +1560,11 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   if(reviewMode||index!==questions.length-1||typeof readChapterReviewPoints!=="function")return;
   if(!chapterReviewPromise)chapterReviewPromise=Promise.resolve().then(()=>readChapterReviewPoints(chapterId)).catch(error=>{chapterReviewPromise=null;throw error});
   chapterReviewPromise.then(points=>{
-   if(renderId!==renderVersion||!root.isConnected||index!==questions.length-1||!points.length)return;
-   next.disabled=false;next.textContent="Chapter Review";next.onclick=()=>showChapterReview(chapterId,title,()=>loadChapterQuestions(chapterId,title,questions[index].id,returnAction,studyOptions),returnAction,points);
+   if(renderId!==renderVersion||!root.isConnected||index!==questions.length-1)return;
+   const back=()=>loadChapterQuestions(chapterId,title,questions[index].id,returnAction,studyOptions);
+   if(points.length){next.disabled=false;next.textContent="Chapter Review";next.onclick=()=>showChapterReview(chapterId,title,back,returnAction,points)}
+   else if(typeof showChapterResults==="function"){next.disabled=false;next.textContent="Finish";next.onclick=()=>showChapterResults(chapterId,title,back,returnAction)}
+
   }).catch(()=>{if(renderId===renderVersion&&root.isConnected&&index===questions.length-1){next.disabled=false;next.textContent="Chapter Review";next.onclick=()=>showChapterReview(chapterId,title,()=>loadChapterQuestions(chapterId,title,questions[index].id,returnAction,studyOptions),returnAction)}});
  }
 
