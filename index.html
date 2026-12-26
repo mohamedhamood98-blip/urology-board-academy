@@ -601,6 +601,15 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 .plan-notice{padding:14px;border:1px solid var(--border);background:var(--surface);border-radius:12px;line-height:1.5;font-weight:600}
 .study-plan-page button{min-height:48px;font-size:16px}
 @media(max-width:480px){.study-plan-page .analytics-priority{align-items:stretch;flex-direction:column}.study-plan-page .analytics-priority button{width:100%}}
+
+/* Source chapter review list, independent of recorded question answers. */
+.chapter-review-page{display:grid;gap:12px;min-width:0}
+.chapter-review-list{display:grid;gap:10px;padding:0;margin:0;list-style:none}
+.chapter-review-point{display:grid;grid-template-columns:37px minmax(0,1fr);gap:9px;padding:15px;border:1px solid var(--border);background:var(--surface);border-radius:14px}
+.chapter-review-number{display:grid;place-items:center;align-self:start;min-height:34px;border:1px solid var(--border);border-radius:9px;font-weight:700}
+.chapter-review-text{white-space:pre-wrap;line-height:1.65;font-size:clamp(17px,2.4vw,21px);overflow-wrap:anywhere}
+.chapter-review-source{grid-column:2;line-height:1.4;overflow-wrap:anywhere}
+.chapter-review-page button{min-height:48px;font-size:16px}
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -638,6 +647,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 <script src="./mock-exam.js"></script>
 <script src="./analytics.js"></script>
 <script src="./study-plan.js"></script>
+<script src="./chapter-review.js"></script>
 <script>
 const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
@@ -1421,7 +1431,7 @@ async function showStudentLogin(returnAction){
  const password=el("input");password.type="password";password.required=true;password.autocomplete="current-password";password.placeholder="Password";
  const status=el("p","status","");const submit=el("button","","Sign in");submit.type="submit";
  form.append(el("label","","Email"),email,el("label","","Password"),password,submit,status);
- form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});submit.disabled=false;if(error){message(status,error.message,true);return}studentUser=data.user;const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();};
+ form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});submit.disabled=false;if(error){message(status,error.message,true);return}studentUser=data.user;catalogCache.clear();const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();};
  content.append(form);
  const forgot=el("button","secondary","Back to Home");forgot.onclick=showHomeDashboard;content.append(forgot);
 }
@@ -1487,7 +1497,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  const {data:allQuestions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic,source_question_number").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
  if(error){message(status,error.message,true);return}
  const questions=reviewMode?(allQuestions||[]).filter(q=>q.id===focusQuestionId):allQuestions;
- if(!questions?.length){message(status,"No published questions in this chapter yet.");return}
+ if(!questions?.length){message(status,"No published questions in this chapter yet.");if(!reviewMode&&typeof showChapterReview==="function"){const review=el("button","secondary","Open Chapter Review");review.onclick=()=>showChapterReview(chapterId,title,null,returnAction);root.append(review)}return}
  let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;const questionResults=Array(questions.length).fill(null);
  const savedAnswers=new Map();
  const {data:savedRows,error:savedRowsError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,is_correct,answered_at").eq("user_id",studentUser.id).in("question_id",questions.map(q=>q.id)).order("answered_at",{ascending:false});
@@ -1515,6 +1525,16 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
 
  let renderVersion=0;
  const choiceCache=new Map();
+ let chapterReviewPromise=null;
+ function prepareChapterReview(renderId){
+  if(reviewMode||index!==questions.length-1||typeof readChapterReviewPoints!=="function")return;
+  if(!chapterReviewPromise)chapterReviewPromise=Promise.resolve().then(()=>readChapterReviewPoints(chapterId)).catch(error=>{chapterReviewPromise=null;throw error});
+  chapterReviewPromise.then(points=>{
+   if(renderId!==renderVersion||!root.isConnected||index!==questions.length-1||!points.length)return;
+   next.disabled=false;next.textContent="Chapter Review";next.onclick=()=>showChapterReview(chapterId,title,()=>loadChapterQuestions(chapterId,title,questions[index].id,returnAction,studyOptions),returnAction,points);
+  }).catch(()=>{if(renderId===renderVersion&&root.isConnected&&index===questions.length-1){next.disabled=false;next.textContent="Chapter Review";next.onclick=()=>showChapterReview(chapterId,title,()=>loadChapterQuestions(chapterId,title,questions[index].id,returnAction,studyOptions),returnAction)}});
+ }
+
  function readChoices(questionId){
   if(!choiceCache.has(questionId)){const promise=Promise.resolve(db.from("answer_choices").select("id,choice_label,choice_text").eq("question_id",questionId).order("sort_order")).then(result=>{if(result.error)choiceCache.delete(questionId);return result},error=>{choiceCache.delete(questionId);throw error});choiceCache.set(questionId,promise)}
   return choiceCache.get(questionId);
@@ -1559,6 +1579,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   previous.onclick=()=>{if(index>0){index--;render();window.scrollTo({top:0,behavior:"smooth"})}};
   next.onclick=()=>{if(index<questions.length-1){index++;render();window.scrollTo({top:0,behavior:"smooth"})}};
   if(questions[index+1])readChoices(questions[index+1].id).catch(()=>{});
+  prepareChapterReview(renderId);
  }
  await render();
 }
