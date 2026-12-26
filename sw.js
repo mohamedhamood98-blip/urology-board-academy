@@ -1,6 +1,6 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v69";
-const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE_NAME = CACHE_PREFIX + "v70";
+const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./manifest.webmanifest", "./icons/icon.svg"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
 self.addEventListener("install", event => {
