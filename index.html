@@ -479,6 +479,72 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 .mcq-image-zoom .zoomed{max-width:none;width:180%}
 .mcq-source-figure img,.mcq-source-figure canvas{cursor:zoom-in}
 
+
+/* Mock examinations: spacious mobile controls and distinct timed mode. */
+.mock-page{max-width:900px;margin:auto;display:grid;gap:16px}
+.mock-title{font-size:clamp(25px,4vw,34px);margin:0;letter-spacing:-.025em}
+.mock-page>p{margin:0;line-height:1.55}
+.mock-card{padding:clamp(15px,3.2vw,24px);border:1px solid var(--border);background:var(--surface);border-radius:17px;box-shadow:0 5px 20px #00000009}
+.mock-card h3{margin:0 0 10px;font-size:21px;line-height:1.3}
+.mock-card p{line-height:1.55}
+.mock-card label:not(.mcq-option){display:block;font-size:16px;margin-top:14px;font-weight:750}
+.mock-card input:not([type=radio]),.mock-card select{min-height:50px;font-size:17px;margin-top:6px}
+.mock-page button{min-height:48px;font-size:16px;font-weight:700;border-radius:11px}
+.mock-presets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.mock-preset{display:flex;flex-direction:column;gap:5px;text-align:left;align-items:flex-start;background:var(--surface);color:var(--text);border:2px solid var(--border);padding:12px;margin:0;min-width:0;min-height:105px}
+.mock-preset strong{font-size:30px;line-height:1.15}
+.mock-preset span{font-size:15px;font-weight:700;overflow-wrap:anywhere}
+.mock-preset[aria-pressed=true]{border-color:#0d9488;background:#0d94881a;color:var(--text)}
+.mock-preset:hover{background:#0d94881a;color:var(--text)}
+.mock-active{border-color:#0d9488}
+.mock-error{color:#c2410c;overflow-wrap:anywhere}.dark .mock-error{color:#fdba74}
+.mock-history-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid var(--border);padding:12px 0}
+.mock-history-row strong{font-size:18px}.mock-history-row p{margin:4px 0;font-size:13px}
+.mock-history-row button{margin:0;flex-shrink:0}
+.mock-session{padding-bottom:95px;--mcq-question-size:22px;--mcq-option-size:20px}
+.mock-top{position:sticky;top:0;z-index:30;border:1px solid var(--border);border-radius:13px;background:var(--surface);padding:10px;box-shadow:0 4px 16px #00000012}
+.mock-top-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mock-top-actions button{min-height:46px;margin:0;padding:9px 11px}
+.mock-timer{font-size:clamp(24px,6vw,34px);font-variant-numeric:tabular-nums;margin-left:auto;padding:7px 10px;line-height:1.15;background:#0d94881a;color:var(--text);border-radius:9px}
+.mock-timer.urgent{background:#ef444426;color:#b91c1c}.dark .mock-timer.urgent{color:#fca5a5}
+.mock-position{font-size:14px;font-weight:650;margin:10px 0 8px}
+.mock-progress{height:7px;background:var(--border);border-radius:99px;overflow:hidden}
+.mock-progress span{display:block;height:100%;background:#0d9488}
+.mock-font{padding:8px 0;display:flex;align-items:center;gap:10px}
+.mock-font[hidden]{display:none}.mock-font input{flex:1;margin:0}
+.mock-status{font-size:14px;min-height:20px;color:var(--muted)}
+.mock-question-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mock-question-meta button{margin:0;min-height:46px}
+.mock-question-card .mcq-question{font-size:var(--mcq-question-size);line-height:1.55;font-weight:650;margin:10px 0 20px}
+.mock-question-card .mcq-option{position:relative;font-size:var(--mcq-option-size);min-height:72px;padding:18px 15px;line-height:1.55;border:2px solid var(--border);border-radius:15px;gap:14px;overflow-wrap:anywhere}.mock-question-card .mcq-option input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}.mock-question-card .mcq-option:focus-within{outline:3px solid #3b82f6}.mock-question-card .mcq-option:has(input:checked){border-color:#3b82f6;background:color-mix(in srgb,var(--item) 86%,#3b82f6 14%)}.mock-question-card .mcq-option:has(input:checked) .mcq-choice-letter{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.mock-question-card .mcq-choice-text{font-size:var(--mcq-option-size)}
+.mock-figure{margin:0}.mock-figure img,.mock-figure canvas{display:block;max-width:100%;height:auto;margin:12px auto;max-height:620px;object-fit:contain}
+.mock-index{padding:14px;border:1px solid var(--border);border-radius:13px;background:var(--surface)}
+.mock-index summary,.mock-result-item summary{cursor:pointer;font-size:17px;font-weight:750;padding:8px}
+.mock-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(43px,1fr));gap:7px}
+.mock-number{position:relative;background:var(--surface);color:var(--text);border:1px solid var(--border);padding:5px;margin:0;min-height:44px!important;font-variant-numeric:tabular-nums}
+.mock-number.answered{background:#0d948830;border-color:#0d9488;color:var(--text)}
+.mock-number.flagged:after{content:"";position:absolute;right:3px;top:3px;border-top:10px solid #f59e0b;border-left:10px solid transparent}
+.mock-number.current{outline:2px solid #3b82f6;outline-offset:1px}
+.mock-nav{position:fixed;z-index:40;bottom:0;left:50%;transform:translateX(-50%);width:min(900px,calc(100% - 18px));display:grid;grid-template-columns:1fr 1fr 1.2fr;gap:8px;padding:10px 9px max(10px,env(safe-area-inset-bottom));background:var(--surface);border:1px solid var(--border);border-radius:15px 15px 0 0;box-shadow:0 -6px 24px #0002}
+.mock-nav button{font-size:17px;font-weight:800;line-height:1.25;min-height:60px;margin:0;padding:8px 4px}
+.mock-nav button:disabled{opacity:.65}
+.mock-result-hero{text-align:center;border-top:4px solid #0d9488}
+.mock-score{font-size:clamp(48px,12vw,76px);font-variant-numeric:tabular-nums;color:#0d9488}
+.dark .mock-score{color:#5eead4}
+.mock-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.mock-stat{border:1px solid var(--border);border-radius:12px;padding:12px 5px;display:grid;gap:4px}
+.mock-stat strong{font-size:25px}.mock-stat span{font-size:13px}
+.mock-result-list{display:grid;gap:9px;margin-top:14px}
+.mock-result-item{border:1px solid var(--border);border-radius:11px;padding:5px 9px}
+.mock-result-item summary.correct{color:#0d9488}.mock-result-item summary.incorrect{color:#b91c1c}.dark .mock-result-item summary.correct{color:#5eead4}.dark .mock-result-item summary.incorrect{color:#fca5a5}
+.mock-result-body{padding:8px;line-height:1.55}.mock-result-body h4{font-size:18px;margin:10px 0}
+.mock-result-choice{display:flex;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;margin:5px 0}
+.mock-result-choice.correct{border-color:#0d9488;background:#0d94881a}.mock-result-choice.incorrect{border-color:#ef4444;background:#ef444419}
+.mock-page button:focus-visible,.mock-page input:focus-visible,.mock-page summary:focus-visible{outline:3px solid #3b82f6;outline-offset:2px}
+@media(max-width:600px){.mock-presets,.mock-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.mock-top-actions{gap:5px}.mock-top-actions button{padding:8px 9px;font-size:14px}.mock-nav button{font-size:17px}.mock-page{gap:12px}}
+@media(max-width:350px){.mock-nav button{font-size:15px}.mock-timer{padding:6px;font-size:23px}.mock-top-actions button{padding:7px 6px}}
+
 </style>
 <!-- deployment-refresh-615db1e7 -->
 </head>
@@ -497,6 +563,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
  <button class="secondary" type="button" onclick="menuAction(showQuestionBank)">Question Bank</button>
  <button class="secondary" type="button" onclick="menuAction(showStudyDashboard)">Study Dashboard</button>
  <button class="secondary" type="button" onclick="menuAction(showSmartRevision)">Smart Revision</button>
+ <button class="secondary" type="button" onclick="menuAction(showMockExam)">Mock Exams</button>
  <button class="secondary" type="button" onclick="menuAction(showAdmin)">Admin Dashboard</button>
  <button class="secondary" type="button" onclick="menuAction(showSettings)">Settings</button>
  <button class="secondary" type="button" onclick="menuAction(showBookmarkedQuestions)">★ Bookmarked Questions</button>
@@ -510,6 +577,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 <section id="content" class="panel"><h2>Medical Library</h2><p class="muted">Choose a section above to begin.</p></section>
 </main>
 <footer>© 2026 Urology Board Academy</footer>
+<script src="./mock-exam.js"></script>
 <script>
 const SUPABASE_URL="https://hymvogxbljtqezplpvlm.supabase.co";
 const SUPABASE_KEY="sb_publishable_8rNhCZPVasr3_aBlulU3-w_MjUiFDol";
@@ -812,7 +880,7 @@ async function showStudyDashboard(){
   status.textContent=attempts.length?"Results from your recorded answers.":"No answers recorded yet. Choose a source to begin.";
   renderPerformanceStats(panel,attempts);
   if(attempts.length&&attempts[0].answered_at)panel.append(el("p","muted","Last recorded answer: "+new Date(attempts[0].answered_at).toLocaleString()));
-  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;actions.append(review,practice);panel.append(actions);
+  const actions=el("div","study-action-grid"),review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();actions.append(review,practice,mock);panel.append(actions);
  }catch(error){message(status,"Study activity unavailable: "+(error?.message||String(error)),true);const retry=el("button","secondary","Retry");retry.onclick=showStudyDashboard;panel.append(retry,practice)}
 }
 async function showHomeDashboard(){
@@ -822,7 +890,7 @@ async function showHomeDashboard(){
  const hero=el("section","hero-card");
  hero.append(el("h2","","Master urology, one question at a time."),el("p","","Practice board-style questions, explore trusted study sources, and track your progress."));
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
- practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;actions.append(practice,dashboard);hero.append(actions);root.append(hero);
+ practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();actions.append(practice,dashboard,mock);hero.append(actions);root.append(hero);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
