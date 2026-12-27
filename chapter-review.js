@@ -5,6 +5,9 @@ async function readChapterReviewPoints(chapterId){
  if(error)throw error;
  return Array.isArray(data)?data.filter(p=>p.chapter_id===chapterId&&typeof p.review_text==="string"&&p.review_text.trim()).sort((a,b)=>a.point_number-b.point_number):[];
 }
+function openChapterMistakeReview(chapterId,title,back){
+ return loadChapterQuestions(chapterId,title,null,back,{incorrectOnly:true});
+}
 function chapterReviewButton(label,action,style="secondary"){
  const b=el("button",style,label);b.type="button";b.onclick=action;return b;
 }
@@ -68,6 +71,7 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
    else view.append(renderChapterReviewList(points));
   }
   view.append(chapterReviewButton("Finish",()=>showChapterResults(chapterId,title,backToQuestions,backToChapters,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points)),"chapter-finish-button"));
+  view.append(chapterReviewButton("Review Incorrect MCQs",()=>openChapterMistakeReview(chapterId,title,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points))));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
   if(backToChapters)view.append(chapterReviewButton("Back to chapters",backToChapters,""));
  }catch(error){if(view.isConnected){status.textContent="Chapter Review unavailable: "+(error?.message||String(error));view.append(chapterReviewButton("Retry",()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)))}}
@@ -100,6 +104,11 @@ async function showChapterResults(chapterId,title,backToQuestions,backToChapters
    const score=el("section","chapter-score-card");score.append(el("span","muted","Chapter score"),el("strong","chapter-score-value",result.correct+" / "+result.total),el("span","chapter-score-percent",result.score+"%"),el("p","muted","Score includes all published MCQs; unanswered questions earn no points."));view.append(score);
    const stats=el("div","chapter-result-stats");
    for(const [label,value,kind] of [["Correct",result.correct,"correct"],["Incorrect",result.incorrect,"incorrect"],["Unanswered",result.unanswered,"unanswered"],["Accuracy on answered",result.accuracy===null?"—":result.accuracy+"%","accuracy"]]){const box=el("div","chapter-result-stat "+kind);box.append(el("span","muted",label),el("strong","",String(value)));stats.append(box)}view.append(stats);
+  }
+  if(result&&result.total>0){
+   const wrong=chapterReviewButton("Review Incorrect MCQs ("+result.incorrect+")",()=>openChapterMistakeReview(chapterId,title,retry),"chapter-finish-button");
+   wrong.disabled=result.incorrect===0;view.append(wrong);
+   if(result.incorrect===0)view.append(el("p","muted","No incorrectly answered MCQs to review."));
   }
   if(result&&result.total>0&&typeof showChapterRetake==="function")view.append(chapterReviewButton("Retake Chapter",()=>showChapterRetake(chapterId,title,retry),"chapter-finish-button"));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
