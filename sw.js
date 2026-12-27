@@ -1,5 +1,5 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v86";
+const CACHE_NAME = CACHE_PREFIX + "v87";
 const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./study-plan.js", "./chapter-review.js", "./chapter-retake.js", "./app-navigation.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon.svg?v=71", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
 const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
 
@@ -64,6 +64,23 @@ self.addEventListener("fetch", event => {
         return response;
       } catch (_) {
         return (await cache.match(request)) || (await cache.match("./index.html")) || (await cache.match("./")) || new Response("The app is not cached yet. Open it online first.", {status:503,headers:{"Content-Type":"text/plain; charset=utf-8"}});
+      }
+    }
+
+    // Revalidate first-party application scripts online so updates cannot be hidden
+    // by an old app-shell cache. Keep the cached script for offline use.
+    const isAppScript = APP_SHELL.some(path => path.endsWith(".js") &&
+      url.pathname === new URL(path, self.registration.scope).pathname);
+    if (isAppScript) {
+      try {
+        const response = await fetch(request, {cache:"no-cache"});
+        if (!response.ok) return cached || response;
+        try { await cache.put(request, response.clone()); } catch (_) {}
+        return response;
+      } catch (_) {
+        return cached || new Response("This application script is not available offline yet.", {
+          status:503, headers:{"Content-Type":"text/plain; charset=utf-8"}
+        });
       }
     }
 
