@@ -468,6 +468,7 @@ body.dark .mcq-ready .mcq-option:has(input:checked):not(.answer-correct):not(.an
 .revision-card h3{font-size:17px;line-height:1.45;margin:0}
 .revision-card p{margin:0}
 .revision-card button{margin:4px 0 0;min-height:46px}
+.resume-mcq-card{margin:12px 0;padding:14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}.resume-mcq-card[hidden]{display:none}.resume-mcq-card button{width:100%;min-height:48px;font-size:16px}.resume-mcq-card h3{margin:0 0 6px}.mcq-ask-chatgpt{width:100%;min-height:48px;margin:12px 0 4px;font-size:16px}.mcq-ai-dialog{max-width:min(92vw,560px);max-height:90vh;overflow:auto;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);padding:16px}.mcq-ai-dialog::backdrop{background:rgba(0,0,0,.6)}.mcq-ai-dialog textarea{width:100%;min-height:140px;resize:vertical;box-sizing:border-box}.mcq-ai-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.mcq-ai-actions button,.mcq-ai-actions a{min-height:46px;flex:1 1 135px}.mcq-ai-actions a{display:flex;align-items:center;justify-content:center;border:1px solid var(--border);border-radius:10px;text-decoration:none;color:var(--text);padding:10px;box-sizing:border-box}
 .mcq-notes{margin:14px 0;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:12px}
 .mcq-notes summary{font-size:15px;font-weight:750;cursor:pointer}
 .mcq-notes textarea{min-height:100px;resize:vertical;margin-bottom:4px}
@@ -975,6 +976,42 @@ async function fetchStudyActivity(userId){
 const REVISION_DAY=86400000;
 function readStudyLocal(userId,key,fallback){try{const raw=localStorage.getItem("uba_study_"+userId+"_"+key);return raw?JSON.parse(raw):fallback}catch(_){return fallback}}
 function writeStudyLocal(userId,key,value){try{localStorage.setItem("uba_study_"+userId+"_"+key,JSON.stringify(value));return true}catch(_){return false}}
+function saveMcqResume(userId,chapterId,title,q,index,total,context={}){
+ if(!userId||!chapterId||!q?.id)return false;
+ const previous=readStudyLocal(userId,"resume",null),sameChapter=previous?.chapterId===chapterId;
+ return writeStudyLocal(userId,"resume",{chapterId,title,questionId:q.id,position:index+1,total,sourceTitle:context.sourceTitle||(sameChapter?previous.sourceTitle:"")||"",chapterNumber:context.chapterNumber??(sameChapter?previous.chapterNumber:null)??null,updatedAt:Date.now()});
+}
+function showResumeCard(container,user,back){
+ container.replaceChildren();
+ if(!user){container.hidden=true;return}
+ const last=readStudyLocal(user.id,"resume",null);if(!last?.chapterId||!last?.questionId){container.hidden=true;return}
+ container.hidden=false;
+ const heading=el("h3","","Continue where you left off");
+ const meta=[last.sourceTitle,last.chapterNumber!=null?"Chapter "+last.chapterNumber:null,last.title,last.position?"MCQ "+last.position+(last.total?" / "+last.total:""):null].filter(Boolean).join(" · ");
+ const resume=el("button","","Resume Last MCQ");resume.type="button";resume.onclick=()=>loadChapterQuestions(last.chapterId,last.title||"Chapter",last.questionId,back,{resume:true,sourceTitle:last.sourceTitle,chapterNumber:last.chapterNumber});
+ container.append(heading,el("p","muted",meta),resume,el("p","muted","Last position saved on this device."));
+}
+async function getResumeUser(){return navigator.onLine?getVerifiedStudent():getOfflineUser(await getOfflinePackage(true))}
+function buildMcqDiscussion(title,number,stem,choices,context={}){
+ const options=(choices||[]).map(c=>String(c.choice_label||"")+" — "+String(c.choice_text||"")).join("\n");
+ return ["I am studying a urology board MCQ. Please use this question as context for my follow-up (I may speak using Voice). Wait for my specific question before explaining. Reply in the language I use. For clinical guidance, distinguish historical exam answers from current evidence and cite official guidelines where relevant. Do not assume any image that is not attached.",[context.sourceTitle,context.chapterNumber!=null?"Chapter "+context.chapterNumber:null,title,"MCQ "+number].filter(Boolean).join(" · "),"Question: "+stem,"Options:",options].join("\n\n");
+}
+function showAskChatGpt(title,number,stem,choices,context={}){
+ const box=el("dialog","mcq-ai-dialog");box.setAttribute("aria-label","Ask ChatGPT about this MCQ");
+ const preview=el("textarea");preview.value=buildMcqDiscussion(title,number,stem,choices,context);preview.setAttribute("aria-label","Question context to copy or share");preview.rows=8;
+ const copy=el("button","","Copy MCQ");copy.type="button";const info=el("p","muted","Copy the question, open ChatGPT, paste and send, then tap Voice or the microphone to ask your follow-up. On supported phones you can also share the text directly.");
+ const status=el("p","muted","Nothing is sent automatically. Personal notes, saved answers and account details are not included.");status.setAttribute("role","status");
+ copy.onclick=async()=>{try{await navigator.clipboard.writeText(preview.value);status.textContent="Copied. Open ChatGPT, paste and send the context, then use Voice."}catch(_){preview.focus();preview.select();status.textContent="Select and copy this text manually, then open ChatGPT."}};
+ const open=el("a","resource-button","Open ChatGPT");open.href="https://chatgpt.com/";open.target="_blank";open.rel="noopener noreferrer";
+ const controls=el("div","mcq-ai-actions");controls.append(copy,open);
+ if(typeof navigator.share==="function"){const share=el("button","secondary","Share MCQ");share.type="button";share.onclick=async()=>{try{await navigator.share({title:"Urology board MCQ",text:preview.value});status.textContent="Shared. Continue in ChatGPT if selected."}catch(e){if(e?.name!=="AbortError")status.textContent="Sharing is unavailable. Use Copy MCQ instead."}};controls.append(share)}
+ const close=el("button","secondary","Close");close.type="button";close.onclick=()=>typeof box.close==="function"?box.close():box.remove();controls.append(close);
+ box.append(el("h3","","Ask ChatGPT"),info,preview,controls,status,el("p","muted","For figures, attach a screenshot yourself, or start ChatGPT Voice and use screen sharing if available. ChatGPT uses your own account; this is not a built-in AI service."));
+ content.append(box);box.addEventListener("close",()=>box.remove(),{once:true});if(typeof box.showModal==="function")box.showModal();else box.open=true;
+}
+function createAskChatGptButton(title,number,stem,choices,context={}){
+ const b=el("button","secondary mcq-ask-chatgpt","Ask ChatGPT");b.type="button";b.onclick=()=>showAskChatGpt(title,number,stem,choices,context);return b;
+}
 function latestStudyAttempts(attempts){const map=new Map();for(const a of attempts){const old=map.get(a.question_id);if(!old||Date.parse(a.answered_at)>Date.parse(old.answered_at))map.set(a.question_id,a)}return map}
 function dueRevisionItems(attempts,schedule,now=Date.now()){
  const latest=latestStudyAttempts(attempts);
@@ -1016,18 +1053,18 @@ function renderPerformanceStats(parent,attempts){
 async function showStudyDashboard(){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.dataset.view="study-dashboard";content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
- const panel=el("section","dashboard-tile");panel.append(el("h2","","Study Dashboard"),el("p","muted","Review your recorded practice and continue studying."));
+ const panel=el("section","dashboard-tile");panel.append(el("h2","","My Progress"),el("p","muted","Review your recorded practice and continue studying."));const resumeCard=el("section","resume-mcq-card");resumeCard.hidden=true;panel.append(resumeCard);
  const status=el("p","muted","Loading your study activity...");status.setAttribute("role","status");panel.append(status);content.append(panel);
  if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card");panel.append(daily);showDailyGoalCard(daily)}
  const practice=el("button","","Browse question bank");practice.onclick=showQuestionBank;
  try{
-  if(!navigator.onLine){status.textContent="You are offline. Connect to the internet to view your account's study activity.";panel.append(practice);return}
+  if(!navigator.onLine){const offlineUser=await getResumeUser();if(panel.isConnected)showResumeCard(resumeCard,offlineUser,showStudyDashboard);status.textContent="You are offline. Connect to the internet to view your account's study activity.";panel.append(practice);return}
   const {data,error}=await db.auth.getUser();studentUser=data?.user||null;
   if(!studentUser){
    status.textContent="Sign in to view your personal progress.";
    const login=el("button","","Sign in");login.onclick=()=>showStudentLogin(showStudyDashboard);panel.append(login,practice);return;
   }
-  if(error)throw error;
+  if(error)throw error;if(!panel.isConnected)return;showResumeCard(resumeCard,studentUser,showStudyDashboard);
   const attempts=await fetchStudyActivity(studentUser.id);
   status.textContent=attempts.length?"Results from your recorded answers.":"No answers recorded yet. Choose a source to begin.";
   renderPerformanceStats(panel,attempts);
@@ -1045,6 +1082,7 @@ async function showHomeDashboard(){
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
  practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();const plan=el("button","secondary","My Board Study Plan");plan.onclick=()=>showStudyPlan();actions.append(practice,dashboard,mock,analytics,plan);hero.append(actions);root.append(hero);
  if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card home-daily-goal");root.append(daily);showDailyGoalCard(daily)}
+ const homeResume=el("section","dashboard-tile resume-mcq-card");homeResume.hidden=true;root.append(homeResume);
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
@@ -1078,7 +1116,7 @@ async function showHomeDashboard(){
     found.forEach(q=>{
      const card=el("div","search-result");
      card.append(el("p","muted",(bookNames.get(q.chapters?.book_id)||"Study source")+" · Chapter "+(q.chapters?.chapter_number||"—")+" — "+(q.chapters?.title||"")),el("p","",q.question_text));
-     const open=el("button","","Open question");open.onclick=()=>loadChapterQuestions(q.chapter_id,q.chapters?.title||"Chapter",q.id,showHomeDashboard);
+     const open=el("button","","Open question");open.onclick=()=>loadChapterQuestions(q.chapter_id,q.chapters?.title||"Chapter",q.id,showHomeDashboard,{sourceTitle:bookNames.get(q.chapters?.book_id),chapterNumber:q.chapters?.chapter_number});
      card.append(open);results.append(card);
     });
    }catch(error){if(version===searchVersion&&results.isConnected){results.replaceChildren();results.append(el("p","status","Search unavailable: "+(error.message||String(error))))}}
@@ -1104,11 +1142,11 @@ async function showHomeDashboard(){
  })();
  const statsTask=(async()=>{
   try{
-   const user=await getVerifiedStudent();if(!root.isConnected)return;studentUser=user;statsStatus.remove();
+   const user=await getResumeUser();if(!root.isConnected)return;showResumeCard(homeResume,user,showHomeDashboard);studentUser=navigator.onLine?user:null;statsStatus.remove();
    if(!user){const login=el("button","","Sign in to view your performance");login.onclick=()=>showStudentLogin(showHomeDashboard);statsTile.append(el("p","muted","Sign in to save your answers and track progress across devices."),login);return}
    // The detailed, potentially large activity query runs only on the dashboard.
    const details=el("button","secondary","Open study dashboard");details.onclick=showStudyDashboard;
-   statsTile.append(el("p","muted","You're signed in. View your recorded attempts and accuracy."),details);const review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();statsTile.append(review,analytics);const last=readStudyLocal(user.id,"resume",null);if(last?.chapterId&&last?.questionId){const resume=el("button","","Continue studying");resume.onclick=()=>loadChapterQuestions(last.chapterId,last.title||"Chapter",last.questionId,showHomeDashboard);statsTile.append(resume)}
+   statsTile.append(el("p","muted","You're signed in. View your recorded attempts and accuracy."),details);const review=el("button","secondary","Smart Revision");review.onclick=showSmartRevision;const analytics=el("button","secondary","Performance Analytics");analytics.onclick=()=>showAnalytics();statsTile.append(review,analytics);
   }catch(error){statsStatus.textContent="Performance is unavailable right now."}
  })();
  await Promise.allSettled([catalogTask,statsTask]);
@@ -1460,7 +1498,7 @@ async function showAuaYears(books,back=showHomeDashboard){
  const entries=await Promise.all(sorted.map(async book=>{try{const r=await readPublishedChapters(book.id);return {book,chapters:r.data||[],error:r.error}}catch(error){return {book,chapters:[],error}}}));
  if(!view.isConnected)return;loading.remove();
  const reopen=()=>showAuaYears(books,back);
- const ui=renderAuaYearCards(entries,entry=>{if(entry.chapters.length===1){const c=entry.chapters[0];loadChapterQuestions(c.id,c.title,null,reopen)}else{chapterListBack=reopen;loadChapters(entry.book.id,entry.book.title)}});
+ const ui=renderAuaYearCards(entries,entry=>{if(entry.chapters.length===1){const c=entry.chapters[0];loadChapterQuestions(c.id,c.title,null,reopen,{sourceTitle:entry.book.title,chapterNumber:c.chapter_number})}else{chapterListBack=reopen;loadChapters(entry.book.id,entry.book.title)}});
  view.append(ui.list);
  if(entries.some(e=>e.error)){const retry=el("button","secondary","Retry unavailable years");retry.onclick=reopen;view.append(retry)}
  const chapters=entries.flatMap(e=>e.chapters);if(!chapters.length)return;
@@ -1480,7 +1518,7 @@ async function loadChapters(bookId,title){
   if(error)throw error;
   loading.remove();
   if(!data?.length){view.append(el("p","muted",navigator.onLine?"No published chapters available yet.":"No offline chapters are saved for this book."));return}
-  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title,null,()=>{chapterListBack=backAction;loadChapters(bookId,title)}));
+  const ui=renderChapterGroups(data,c=>loadChapterQuestions(c.id,c.title,null,()=>{chapterListBack=backAction;loadChapters(bookId,title)},{sourceTitle:title,chapterNumber:c.chapter_number}));
   view.append(ui.search,ui.filter,ui.count,ui.list);
   const status=el("p","loading-placeholder","Loading question counts and progress…");status.setAttribute("role","status");view.append(status);
   const progressTask=(async()=>{
@@ -1528,7 +1566,7 @@ async function showQuestionBank(){
  if(!books?.length){content.append(el("p","muted","No published question sources are available."));return}
  groupStudySources(books).forEach(book=>{const card=el("div","item bank-book-card");card.append(el("h3","",book.title),el("p","muted",[book.author,book.edition].filter(Boolean).join(" · ")));const b=el("button","","Open chapters");b.onclick=()=>openStudySource(book,showQuestionBank);card.append(b);content.append(card)});
 }
-async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
+async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction,studyOptions={}){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="offline-mcq";
  addViewBack(content,returnAction,"Back");
  content.append(el("h2","","Offline practice · "+title),el("p","muted","Answers are stored on this device. Online account progress is not updated automatically. Images and PDF resources may require internet."));
@@ -1538,11 +1576,11 @@ async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
   if(!pkg||!user){status.textContent="Connect to the internet, sign in, and download the library again for this account before practicing offline.";return}
   const questions=(pkg.questions||[]).filter(q=>q.chapter_id===chapterId).sort((a,b)=>(a.source_question_number??Infinity)-(b.source_question_number??Infinity)||String(a.created_at||"").localeCompare(String(b.created_at||"")));
   if(!questions.length){status.textContent="No questions from this chapter are saved.";return}
-  const previous=new Map((await getOfflineAnswers(questions.map(q=>q.id),user.id)).map(a=>[a.question_id,a]));
-  let index=Math.max(0,questions.findIndex(q=>q.id===focusQuestionId));
+  const previous=new Map((await getOfflineAnswers(questions.map(q=>q.id),user.id)).map(a=>[a.question_id,a]));if(!status.isConnected)return;
+  const focusIndex=questions.findIndex(q=>q.id===focusQuestionId);if(studyOptions.resume&&focusIndex<0){status.textContent="Your saved question is not in the offline library. Connect and download the library again.";return}let index=Math.max(0,focusIndex);
   const exercise=el("section","item");content.append(exercise);
   function render(){
-   const q=questions[index];exercise.replaceChildren();
+   const q=questions[index];exercise.replaceChildren();const c=(pkg.chapters||[]).find(c=>c.id===chapterId),book=(pkg.books||[]).find(b=>b.id===c?.book_id);saveMcqResume(user.id,chapterId,title,q,index,questions.length,{sourceTitle:studyOptions.sourceTitle||book?.title,chapterNumber:studyOptions.chapterNumber??c?.chapter_number});
    status.textContent="Question "+(index+1)+" of "+questions.length+" · "+previous.size+" answered locally";
    exercise.append(el("h3","",q.question_text));
    const choices=(pkg.choices||[]).filter(c=>c.question_id===q.id).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0));
@@ -1561,7 +1599,7 @@ async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
     };
     form.append(submit);exercise.append(form);
    }
-   exercise.append(feedback);
+   exercise.append(feedback);if(supported&&choices.length)exercise.append(createAskChatGptButton(title,index+1,q.question_text,choices,{sourceTitle:studyOptions.sourceTitle||book?.title,chapterNumber:studyOptions.chapterNumber??c?.chapter_number}));
    const buttons=el("div","mcq-navigation"),back=el("button","secondary","Previous"),next=el("button","secondary","Next");
    back.disabled=index===0;next.disabled=index===questions.length-1;back.onclick=()=>{index--;render()};next.onclick=()=>{index++;render()};buttons.append(back,next);exercise.append(buttons);
   }
@@ -1571,7 +1609,7 @@ async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction){
 async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnAction=()=>loadChapters(activeBookId,activeBookTitle||"Question Bank"),studyOptions={}){
  const reviewMode=studyOptions.review===true;
  if(reviewMode&&!navigator.onLine)return showSmartRevision();
- if(!navigator.onLine)return loadOfflineChapter(chapterId,title,focusQuestionId,returnAction);
+ if(!navigator.onLine)return loadOfflineChapter(chapterId,title,focusQuestionId,returnAction,studyOptions);
  studentUser=await getVerifiedStudent();
  if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId,returnAction,studyOptions));return}
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();document.body.classList.add("mcq-focus-mode");content.replaceChildren();content.dataset.view="mcq";
@@ -1582,10 +1620,10 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  if(error){message(status,error.message,true);return}
  const questions=reviewMode?(allQuestions||[]).filter(q=>q.id===focusQuestionId):allQuestions;
  if(!questions?.length){message(status,"No published questions in this chapter yet.");if(!reviewMode&&typeof showChapterReview==="function"){const review=el("button","secondary","Open Chapter Review");review.onclick=()=>showChapterReview(chapterId,title,null,returnAction);root.append(review)}return}
- let index=Math.max(0,focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0),locked=false;const questionResults=Array(questions.length).fill(null);
+ const focusIndex=focusQuestionId?questions.findIndex(q=>q.id===focusQuestionId):0;if(studyOptions.resume&&focusIndex<0){message(status,"Your saved question is no longer available. Use the chapter list to choose another question.");return}let index=Math.max(0,focusIndex),locked=false;const questionResults=Array(questions.length).fill(null);
  const savedAnswers=new Map();
  const {data:savedRows,error:savedRowsError}=await db.from("daily_question_activity").select("question_id,selected_choice_id,is_correct,answered_at").eq("user_id",studentUser.id).in("question_id",questions.map(q=>q.id)).order("answered_at",{ascending:false});
- if(reviewMode){/* review never restores locked answers */}else if(savedRowsError)console.warn("Could not restore saved MCQ answers:",savedRowsError.message);else (savedRows||[]).forEach(row=>{if(!savedAnswers.has(row.question_id)&&row.selected_choice_id){savedAnswers.set(row.question_id,row);const savedIndex=questions.findIndex(q=>q.id===row.question_id);if(savedIndex>=0)questionResults[savedIndex]=!!row.is_correct}});
+ if(!root.isConnected)return;if(reviewMode){/* review never restores locked answers */}else if(savedRowsError)console.warn("Could not restore saved MCQ answers:",savedRowsError.message);else (savedRows||[]).forEach(row=>{if(!savedAnswers.has(row.question_id)&&row.selected_choice_id){savedAnswers.set(row.question_id,row);const savedIndex=questions.findIndex(q=>q.id===row.question_id);if(savedIndex>=0)questionResults[savedIndex]=!!row.is_correct}});
  if(!reviewMode&&studyOptions.startUnanswered&&!focusQuestionId&&!savedRowsError){const first=questions.findIndex(q=>!savedAnswers.has(q.id));if(first>=0)index=first;}
  const toolbar=el("div","mcq-utility-bar");const toolActions=el("div","mcq-utility-actions");
  const exitTool=el("button","mcq-tool","×");exitTool.type="button";exitTool.title="Exit MCQs";exitTool.setAttribute("aria-label","Exit MCQs");exitTool.onclick=()=>{document.body.classList.remove("mcq-focus-mode");returnAction()};
@@ -1627,7 +1665,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   return choiceCache.get(questionId);
  }
  async function render(){
-  reading.scrollTop=0;locked=false;const q=questions[index];if(!reviewMode)writeStudyLocal(studentUser.id,"resume",{chapterId,title,questionId:q.id});note.value=readStudyLocal(studentUser.id,"note_"+q.id,"");notes.open=!!note.value;note.oninput=()=>{noteStatus.textContent=writeStudyLocal(studentUser.id,"note_"+q.id,note.value)?"Saved on this device only. Do not enter patient information.":"Could not save this note."};currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";updateCompletion();position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
+  reading.scrollTop=0;locked=false;const q=questions[index];if(!reviewMode)saveMcqResume(studentUser.id,chapterId,title,q,index,questions.length,studyOptions);note.value=readStudyLocal(studentUser.id,"note_"+q.id,"");notes.open=!!note.value;note.oninput=()=>{noteStatus.textContent=writeStudyLocal(studentUser.id,"note_"+q.id,note.value)?"Saved on this device only. Do not enter patient information.":"Could not save this note."};currentBookmark={questionId:q.id,chapterId:chapterId,chapterTitle:title,questionText:q.question_text};const bookmarked=getBookmarks().some(item=>item.questionId===q.id);bookmarkTool.textContent=bookmarked?"★":"☆";bookmarkTool.classList.toggle("saved",bookmarked);bookmarkTool.title=bookmarked?"Remove bookmark":"Bookmark this question";themeTool.textContent=document.body.classList.contains("dark")?"☀":"☾";updateCompletion();position.replaceChildren();const topNumber=el("span","mcq-position-number","Question "+(index+1));const topTotal=el("span","muted","of "+questions.length+" MCQs");position.append(topNumber,topTotal);bottomCount.textContent="MCQ "+(index+1)+" / "+questions.length;renderIndex();
   const renderId=++renderVersion;
   stem.textContent=q.question_text;sourceFigure.replaceChildren();sourceFigure.hidden=true;choicesBox.replaceChildren(el("p","loading-placeholder","Loading answer choices…"));feedback.classList.add("hidden");feedback.textContent="";
   submit.disabled=true;submit.onclick=null;submit.textContent="Submit answer";submit.classList.remove("hidden");previous.disabled=index===0;next.disabled=index===questions.length-1;previous.textContent="Previous";next.textContent="Next";
@@ -1654,7 +1692,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   choicesBox.replaceChildren();
   if(choiceError){message(feedback,choiceError.message,true);feedback.classList.remove("hidden");return}
   if(!choices?.length){message(feedback,"No answer choices are available for this question.",true);feedback.classList.remove("hidden");return}
-  const group=el("div","mcq-choice-group");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","Answer choices");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group);
+  const group=el("div","mcq-choice-group");group.setAttribute("role","radiogroup");group.setAttribute("aria-label","Answer choices");choices.forEach(c=>{const label=el("label","mcq-option");const radio=el("input");radio.type="radio";radio.name="mcqAnswer";radio.value=c.id;radio.onchange=()=>submit.disabled=false;const letter=el("span","mcq-choice-letter",c.choice_label);const text=el("span","mcq-choice-text",c.choice_text);label.append(radio,letter,text);group.append(label)});choicesBox.append(group,createAskChatGptButton(title,index+1,q.question_text,choices,studyOptions));
   async function displayCheckedAnswer(choiceId,checkedRow=null){let row=checkedRow,rpcError=null;if(!row){const response=await db.rpc("uroexpert_review_answer",{p_question_id:q.id,p_choice_id:choiceId});rpcError=response.error;row=Array.isArray(response.data)?response.data[0]:response.data}if(renderId!==renderVersion||!root.isConnected)return false;if(rpcError||!row){console.warn("Could not restore saved answer:",rpcError?.message);return false}questionResults[index]=!!row.is_correct;renderIndex();updateCompletion();group.querySelectorAll(".mcq-option").forEach(option=>{const radio=option.querySelector("input");const letter=option.querySelector(".mcq-choice-letter")?.textContent;if(letter===row.correct_choice_label)option.classList.add("answer-correct");else if(radio?.checked&&!row.is_correct)option.classList.add("answer-incorrect")});group.querySelectorAll("input").forEach(x=>x.disabled=true);feedback.className="mcq-feedback "+(row.is_correct?"correct":"incorrect");feedback.replaceChildren();const answerLine=el("div","mcq-feedback-answer"+(row.is_correct?"":" wrong"),(row.is_correct?"Correct. ":"Incorrect. Correct answer: ")+(row.correct_choice_label||"")+" — "+(row.correct_choice_text||""));feedback.append(answerLine);if(row.explanation){const explanationLine=el("div","mcq-feedback-explanation",row.explanation);feedback.append(explanationLine)}const answerFigures=el("figure","mcq-source-figure");answerFigures.hidden=true;feedback.append(answerFigures);renderAnswerFigures(answerFigures,q.id);feedback.style.whiteSpace="normal";submit.disabled=true;submit.textContent="Submitted";return true}
   const previouslySaved=reviewMode?null:savedAnswers.get(q.id);if(previouslySaved){const savedRadio=group.querySelector('input[value="'+previouslySaved.selected_choice_id+'"]');if(savedRadio){savedRadio.checked=true;locked=true;const restored=await displayCheckedAnswer(previouslySaved.selected_choice_id);if(!restored&&renderId===renderVersion){savedRadio.checked=false;group.querySelectorAll("input").forEach(x=>x.disabled=true);message(feedback,"Saved answer could not be restored. Return to the chapter and try again.",true);feedback.classList.remove("hidden")}}else savedAnswers.delete(q.id)}
   submit.onclick=async()=>{if(locked)return;const selected=group.querySelector('input[name="mcqAnswer"]:checked');if(!selected){message(feedback,"Choose an answer first.",true);feedback.classList.remove("hidden");return}
