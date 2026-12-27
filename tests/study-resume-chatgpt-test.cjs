@@ -23,6 +23,7 @@ const btn=(n,label)=>n.querySelectorAll('button').find(b=>b.textContent===label)
 
 (async()=>{
  const run=s=>vm.runInContext(s,sandbox);
+ const home=html.slice(html.indexOf("async function showHomeDashboard()"),html.indexOf("async function loadPartExam("));assert(home.indexOf("root.append(homeResume)")<home.indexOf("home-daily-goal"),"Resume appears above Today’s Progress on Home");
  await run('loadChapterQuestions("c1","Demo Chapter 125","q15",()=>{}, {sourceTitle:"Demo Source",chapterNumber:125})');
  assert.equal(find('.mcq-question').textContent,'Fixture question 15');
  assert.equal(run('readStudyLocal("u1","resume",null).questionId'),'q15');
