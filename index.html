@@ -798,18 +798,97 @@ async function getOfflineUser(pkg){
  try{const {data}=await db.auth.getSession();const user=data?.session?.user;return user?.id===pkg.ownerId?user:null}catch(error){return null}
 }
 function offlineCheckAnswer(questionId,answer){const pkg=offlinePackage;const key=pkg?.keys?.find(x=>x.question_id===questionId);const q=pkg?.questions?.find(x=>x.id===questionId);if(!key||!q)return null;const matching=q.question_type==="matching",multi=q.question_type==="multiple_select";let correct=false,correctIds=key.correct_choice_ids||[];let correctPayload=key.answer_payload||{};if(matching){correct=Object.keys(correctPayload).length===Object.keys(answer||{}).length&&Object.entries(correctPayload).every(([k,v])=>answer?.[k]===v)}else if(multi){correct=answer.length===correctIds.length&&answer.every(x=>correctIds.includes(x))}else correct=answer===key.correct_choice_id;const choice=(id)=>pkg.choices.find(x=>x.id===id);const ids=matching?[]:multi?correctIds:[key.correct_choice_id];return {is_correct:correct,correct_choice_id:key.correct_choice_id,correct_choice_ids:correctIds,correct_payload:correctPayload,correct_choice_label:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_text:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),correct_choice_labels:ids.map(x=>choice(x)?.choice_label).filter(Boolean).join(", "),correct_choice_texts:ids.map(x=>choice(x)?.choice_text).filter(Boolean).join("; "),explanation:key.explanation||q.explanation||""}}
+/* Offline v2: checkpoints are separate from the active library and personal answers. */
+const OFFLINE_FIELDS=["questions","choices","keys","emqSets","emqChoices","emqItems","emqKeys","resources"];
+const OFFLINE_STAGE_TTL=24*60*60*1000;
+function offlineStageKey(owner){return "offline-download-v2:"+owner}
+function offlineChunkKey(stage,index){return offlineStageKey(stage.owner)+":"+stage.id+":"+index}
+async function offlineStageGet(key){
+ const d=await openOfflineDB();
+ try{return await new Promise((resolve,reject)=>{const tx=d.transaction("library","readonly"),r=tx.objectStore("library").get(key);r.onsuccess=()=>resolve(r.result??null);r.onerror=()=>reject(r.error);tx.onabort=()=>reject(tx.error||Error("Offline storage interrupted"))})}finally{d.close()}
+}
+async function offlineStageWrite(puts=[],deletes=[]){
+ const d=await openOfflineDB();
+ try{await new Promise((resolve,reject)=>{const tx=d.transaction("library","readwrite"),store=tx.objectStore("library");tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error("Offline storage interrupted"));for(const [key,value] of puts)store.put(value,key);for(const key of deletes)store.delete(key)})}finally{d.close()}
+}
+async function offlineInvoke(body){
+ const {data,error}=await db.functions.invoke("offline-library-v2",{body});
+ if(error){let detail="";try{detail=(await error.context?.json())?.error||""}catch{}throw Error(detail||error.message||"Download request failed")}
+ return data;
+}
+function validateOfflineManifest(data,owner){
+ if(data?.schemaVersion!==2||data.owner!==owner||!Array.isArray(data.books)||!Array.isArray(data.chapters)||!Number.isInteger(data.totalQuestions)||data.totalQuestions<0||!Number.isInteger(data.batchSize)||data.batchSize<1||data.batchSize>12||typeof data.version!=="string")throw Error("The download catalog is incomplete.");
+ const bookIds=new Set(data.books.map(b=>b.id)),chapterIds=new Set(data.chapters.map(c=>c.id));
+ if(bookIds.size!==data.books.length||chapterIds.size!==data.chapters.length||data.chapters.some(c=>!bookIds.has(c.book_id)))throw Error("The download catalog is inconsistent.");
+ return data;
+}
+function validateOfflineBatch(data,owner,ids){
+ if(data?.schemaVersion!==2||data.owner!==owner||!Array.isArray(data.chapterIds)||data.chapterIds.length!==ids.length||!ids.every(id=>data.chapterIds.includes(id))||!OFFLINE_FIELDS.every(k=>Array.isArray(data[k])))throw Error("Incomplete download batch.");
+ const chapters=new Set(ids),q=new Set(data.questions.map(x=>x.id)),sets=new Set(data.emqSets.map(x=>x.id)),items=new Set(data.emqItems.map(x=>x.id)),keys=new Set(data.keys.map(x=>x.question_id)),emqKeys=new Set(data.emqKeys.map(x=>x.item_id));
+ if(q.size!==data.questions.length||sets.size!==data.emqSets.length||items.size!==data.emqItems.length||keys.size!==data.keys.length||keys.size!==q.size||emqKeys.size!==data.emqKeys.length||emqKeys.size!==items.size||data.questions.some(x=>!chapters.has(x.chapter_id)||!keys.has(x.id))||data.keys.some(x=>!q.has(x.question_id))||data.choices.some(x=>!q.has(x.question_id))||data.emqSets.some(x=>!chapters.has(x.chapter_id))||data.emqChoices.some(x=>!sets.has(x.set_id))||data.emqItems.some(x=>!sets.has(x.set_id)||!emqKeys.has(x.id))||data.emqKeys.some(x=>!items.has(x.item_id))||data.resources.some(x=>!chapters.has(x.chapter_id)))throw Error("Batch verification failed. Previous library kept.");
+ return data;
+}
+async function runOfflineDownload(owner,status){
+ const manifest=validateOfflineManifest(await offlineInvoke({mode:"manifest"}),owner);
+ const batches=Array.from({length:Math.ceil(manifest.chapters.length/manifest.batchSize)},(_,i)=>manifest.chapters.slice(i*manifest.batchSize,(i+1)*manifest.batchSize).map(c=>c.id));
+ const stageKey=offlineStageKey(owner);
+ let stage=await offlineStageGet(stageKey);
+ if(!stage||stage.owner!==owner||stage.version!==manifest.version||Date.now()-stage.startedAt>OFFLINE_STAGE_TTL||stage.total!==batches.length){
+  const stale=stage?.owner===owner&&Array.isArray(stage.done)?stage.done.map(i=>offlineChunkKey(stage,i)):[];
+  stage={owner,version:manifest.version,id:crypto.randomUUID(),startedAt:Date.now(),total:batches.length,done:[]};
+  await offlineStageWrite([[stageKey,stage]],stale);
+ }
+ const progress=()=>{if(status){const n=stage.done.length,total=batches.length,pct=total?Math.min(99,Math.floor(n/total*100)):99;status.textContent="Downloading offline library · "+pct+"% · "+n+"/"+total+" batches saved. Keep this page open."}};
+ progress();
+ for(let i=0;i<batches.length;i++){
+  if(stage.done.includes(i)){
+   try{validateOfflineBatch(await offlineStageGet(offlineChunkKey(stage,i)),owner,batches[i]);continue}catch{stage.done=stage.done.filter(n=>n!==i)}
+  }
+  if(!navigator.onLine)throw Error("Internet connection lost.");
+  const {data:sessionData}=await db.auth.getSession();if(sessionData?.session?.user?.id!==owner)throw Error("Account changed. Sign in again.");
+  const part=validateOfflineBatch(await offlineInvoke({mode:"batch",chapterIds:batches[i]}),owner,batches[i]);
+  // Commit batch and checkpoint together, so a crash can never mark a missing batch complete.
+  const updated={...stage,done:[...stage.done,i]};
+  await offlineStageWrite([[offlineChunkKey(stage,i),part],[stageKey,updated]]);stage=updated;progress();
+ }
+ if(status)status.textContent="Verifying downloaded library · 99%";
+ const finalManifest=validateOfflineManifest(await offlineInvoke({mode:"manifest"}),owner);
+ if(finalManifest.version!==manifest.version)throw Error("The library was updated during download. Tap Download again to refresh the catalog.");
+ const pkg={schemaVersion:1,generatedAt:new Date().toISOString(),owner,ownerId:owner,books:manifest.books,chapters:manifest.chapters};
+ for(const field of OFFLINE_FIELDS)pkg[field]=[];
+ for(let i=0;i<batches.length;i++){
+  const part=validateOfflineBatch(await offlineStageGet(offlineChunkKey(stage,i)),owner,batches[i]);
+  for(const field of OFFLINE_FIELDS)pkg[field].push(...part[field]);
+ }
+ if(pkg.questions.length!==manifest.totalQuestions||new Set(pkg.questions.map(q=>q.id)).size!==pkg.questions.length)throw Error("Question totals do not match. Previous library kept.");
+ const {data:sessionData}=await db.auth.getSession();if(sessionData?.session?.user?.id!==owner)throw Error("Account changed. Sign in again.");
+ // Only a fully verified package replaces the prior published one. Neither personal store is touched.
+ await offlineStageWrite([["published",pkg]],[stageKey,...batches.map((_,i)=>offlineChunkKey(stage,i))]);offlinePackage=pkg;
+ return pkg;
+}
 async function downloadOfflineLibrary(){
- const status=document.getElementById("offlineStatus");if(offlineDownloadInProgress)return;offlineDownloadInProgress=true;if(status)status.textContent="Preparing secure download...";
- try{const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError||!session)throw new Error("Please sign in before downloading the offline library.");const {data,error}=await db.functions.invoke("offline-library",{body:{}});if(error)throw error;if(!["books","chapters","questions","choices","keys"].every(k=>Array.isArray(data?.[k])))throw new Error(data?.error||"The offline package is incomplete.");await saveOfflinePackage({...data,ownerId:session.user.id});const summary=data.books.length+" books · "+data.chapters.length+" chapters · "+data.questions.length.toLocaleString()+" questions · "+data.choices.length.toLocaleString()+" choices · "+(data.emqSets||[]).length+" EMQ sets";if(status)status.textContent="Offline library ready: "+summary;alert("Offline library saved on this device. "+summary+"\nAnswer keys are stored locally for offline marking.");}
- catch(e){const msg="Download failed: "+(e.message||String(e));if(status)status.textContent=msg;alert(msg);console.error("Offline library download failed:",e);}
+ const status=document.getElementById("offlineStatus");if(offlineDownloadInProgress)return;offlineDownloadInProgress=true;
+ if(status)status.textContent="Preparing secure download...";
+ try{
+  const {data:{session},error:sessionError}=await db.auth.getSession();if(sessionError||!session)throw Error("Please sign in before downloading the offline library.");
+  const owner=session.user.id;
+  const task=()=>runOfflineDownload(owner,status);
+  const pkg=navigator.locks?await navigator.locks.request("uroexpert-offline-download-v2",{ifAvailable:true},lock=>{if(!lock)throw Error("A download is already running in another tab.");return task()}):await task();
+  const summary=pkg.books.length+" books · "+pkg.chapters.length+" chapters · "+pkg.questions.length.toLocaleString()+" questions · "+pkg.choices.length.toLocaleString()+" choices · "+pkg.emqSets.length+" EMQ sets";
+  if(status)status.textContent="Offline library ready · 100% · "+summary;alert("Offline library saved on this device. "+summary+"\nAnswer keys are stored locally for offline marking.");
+ }catch(e){const msg="Download paused: "+(e.message||String(e))+" Tap Download all books again to resume. Your previous offline library is kept.";if(status)status.textContent=msg;alert(msg);console.error("Offline library download paused:",e)}
  finally{offlineDownloadInProgress=false}
 }
+
 let offlineDownloadInProgress=false;
 async function showOfflineStatus(){
  const s=document.getElementById("offlineStatus");if(!s||offlineDownloadInProgress)return;
  try{
   const pkg=await getOfflinePackage(true);
   if(offlineDownloadInProgress)return;
+  const {data:authData}=await db.auth.getSession();const owner=authData?.session?.user?.id,stage=owner?await offlineStageGet(offlineStageKey(owner)):null;
+  if(offlineDownloadInProgress)return;
+  if(stage?.owner===owner&&Array.isArray(stage.done)&&stage.total>0&&Date.now()-stage.startedAt<=OFFLINE_STAGE_TTL){s.textContent="Offline download paused · "+Math.min(99,Math.floor(stage.done.length/stage.total*100))+"% · "+stage.done.length+"/"+stage.total+" batches saved. Tap Download all books to resume."+(pkg?" Previous library is still saved.":"");return}
   s.textContent=pkg?"Offline data saved · "+(pkg.books||[]).length+" books · "+(pkg.questions||[]).length.toLocaleString()+" questions"+(navigator.onLine?"":" · Device offline"):"Offline library not downloaded yet"+(navigator.onLine?"":" · Device offline");
  }catch(error){if(!offlineDownloadInProgress)s.textContent="Offline storage unavailable: "+(error?.message||String(error))}
 }
