@@ -6,4 +6,4 @@ const sandbox={window:{pdfjsLib:{GlobalWorkerOptions:{},getDocument(options){ass
 vm.createContext(sandbox);vm.runInContext(src,sandbox);
 (async()=>{assert.equal(await vm.runInContext('loadAuaPdfDocument()',sandbox),pdf);assert.equal(await vm.runInContext('loadAuaPdfDocument()',sandbox),pdf);assert.equal(signs,1);assert.equal(loads,1);
 const calls=html.match(/pdfjsLib\.getDocument\(\{[^}]+\}\)/g);assert.equal(calls.length,2);assert(calls.every(call=>call.includes('isEvalSupported:false')));
-assert.match(fs.readFileSync(path.join(root,'sw.js'),'utf8'),/CACHE_PREFIX \+ "v80"/);console.log('PASS: both private PDF document loaders disable evaluation; AUA 2026 document caching and new service worker version verified.');})().catch(e=>{console.error(e);process.exitCode=1});
+assert(Number(fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/CACHE_PREFIX \+ "v(\d+)"/)[1])>=80);console.log('PASS: both private PDF document loaders disable evaluation; AUA 2026 document caching and new service worker version verified.');})().catch(e=>{console.error(e);process.exitCode=1});

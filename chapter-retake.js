@@ -75,9 +75,9 @@ function showRetakeSession(chapterId,title,state,backToChapter){
  async function showFigures(fig,q,token){
   try{
    if(typeof hasSaspFigure==="function"&&hasSaspFigure(q.id)){await renderSaspFigure(fig,q.id);return}
-   const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");if(error)throw error;
+   const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page,inline_image_data").eq("question_id",q.id).order("sort_order");if(error)throw error;
    if(token!==version||!fig.isConnected)return;
-   if(data?.length){const signed=await Promise.all(data.map(async row=>({row,result:await db.storage.from(row.storage_bucket).createSignedUrl(row.storage_path,3600)})));if(token!==version||!fig.isConnected)return;
+   if(data?.length){const signed=await Promise.all(data.map(async row=>({row,result:await resolveQuestionFigure(row)})));if(token!==version||!fig.isConnected)return;
     for(const {row,result} of signed){if(!result.data?.signedUrl)continue;const im=el("img","mcq-original-image");im.src=result.data.signedUrl;im.alt="Original question figure";im.loading="lazy";im.onclick=()=>openStudyImage(im);fig.append(im)}fig.hidden=!fig.childElementCount}
    else if(/AUA\s*2026/i.test(title)&&typeof AUA_PDF_PAGE_BY_QUESTION!=="undefined"&&AUA_PDF_PAGE_BY_QUESTION[String(q.source_question_number)]){fig.hidden=false;await renderAuaOriginalPdfPage(fig,q.source_question_number)}
   }catch(_){}

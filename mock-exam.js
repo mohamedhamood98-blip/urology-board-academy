@@ -91,10 +91,10 @@ async function showMockExam(){
 async function mockRenderFigures(container,q){
  try{
   if(typeof hasSaspFigure==="function"&&hasSaspFigure(q.id)){await renderSaspFigure(container,q.id);return}
-  const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");
+  const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page,inline_image_data").eq("question_id",q.id).order("sort_order");
   if(error)throw error;if(!container.isConnected)return;
   if(data?.length){
-   const signed=await Promise.all(data.map(async row=>({row,result:await db.storage.from(row.storage_bucket).createSignedUrl(row.storage_path,3600)})));
+   const signed=await Promise.all(data.map(async row=>({row,result:await resolveQuestionFigure(row)})));
    if(!container.isConnected)return;
    for(const {row,result} of signed){
     if(!result.data?.signedUrl||result.error){container.append(el("p","muted","A question figure could not be loaded."));continue}

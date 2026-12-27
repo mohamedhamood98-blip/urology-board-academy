@@ -1638,10 +1638,10 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
   (async()=>{
    try{
     if(hasSaspFigure(q.id)){await renderSaspFigure(figures,q.id);return}
-    const {data:imageRows,error:imageRowsError}=await db.from("question_images").select("storage_bucket,storage_path,source_page").eq("question_id",q.id).order("sort_order");
+    const {data:imageRows,error:imageRowsError}=await db.from("question_images").select("storage_bucket,storage_path,source_page,inline_image_data").eq("question_id",q.id).order("sort_order");
     if(imageRowsError)throw imageRowsError;if(renderId!==renderVersion||!figures.isConnected)return;
     if(imageRows?.length){
-     const signedRows=await Promise.all(imageRows.map(async row=>({row,result:await db.storage.from(row.storage_bucket).createSignedUrl(row.storage_path,3600)})));
+     const signedRows=await Promise.all(imageRows.map(async row=>({row,result:await resolveQuestionFigure(row)})));
      if(renderId!==renderVersion||!figures.isConnected)return;
      signedRows.forEach(({row,result})=>{if(result.error||!result.data?.signedUrl)return;const img=el("img","mcq-original-image");img.src=result.data.signedUrl;img.alt="Original question figure"+(row.source_page?" from page "+row.source_page:"");img.loading="lazy";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Enlarge question figure");img.onclick=()=>openStudyImage(img);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(img)}};img.style.cssText="display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:12px auto;border-radius:8px";figures.append(img)});
      figures.hidden=!figures.childElementCount;
@@ -1699,10 +1699,10 @@ async function showKelalisPrivate(){
  try{
   const admin=await getKelalisAdmin();if(!view.isConnected)return;
   if(!admin){message(status,"Administrator access required.",true);return}
-  const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").eq("book_id",KELALIS_PRIVATE_BOOK_ID).eq("is_published",false).order("sort_order");
+  const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").eq("book_id",KELALIS_PRIVATE_BOOK_ID).order("sort_order");
   if(error)throw error;if(!view.isConnected)return;
   if(!chapters?.length){message(status,"No private chapters are available.",true);return}
-  const {data:rows,error:qError}=await db.from("questions").select("id,chapter_id").in("chapter_id",chapters.map(c=>c.id)).eq("is_published",false);
+  const {data:rows,error:qError}=await db.from("questions").select("id,chapter_id").in("chapter_id",chapters.map(c=>c.id));
   if(qError)throw qError;if(!view.isConnected)return;
   const counts=new Map();for(const q of rows||[]){if(!KELALIS_HELD_IDS.has(q.id))counts.set(q.chapter_id,(counts.get(q.chapter_id)||0)+1)}
   status.textContent=chapters.length+" chapters · "+Array.from(counts.values()).reduce((a,n)=>a+n,0)+" practice questions";
@@ -1723,9 +1723,9 @@ async function openKelalisPrivateChapter(chapterId){
  try{
   const admin=await getKelalisAdmin();if(!view.isConnected)return;
   if(!admin){message(status,"Administrator access required.",true);return}
-  const {data:chapter,error:chErr}=await db.from("chapters").select("id,chapter_number,title").eq("id",chapterId).eq("book_id",KELALIS_PRIVATE_BOOK_ID).eq("is_published",false).maybeSingle();
+  const {data:chapter,error:chErr}=await db.from("chapters").select("id,chapter_number,title").eq("id",chapterId).eq("book_id",KELALIS_PRIVATE_BOOK_ID).maybeSingle();
   if(chErr)throw chErr;if(!chapter)throw new Error("Private chapter unavailable.");
-  const {data:allQuestions,error:qErr}=await db.from("questions").select("id,question_text,source_question_number,reference_text").eq("chapter_id",chapterId).eq("is_published",false).order("source_question_number");if(qErr)throw qErr;
+  const {data:allQuestions,error:qErr}=await db.from("questions").select("id,question_text,source_question_number,reference_text").eq("chapter_id",chapterId).order("source_question_number");if(qErr)throw qErr;
   const questions=(allQuestions||[]).filter(q=>!KELALIS_HELD_IDS.has(q.id));
   if(!view.isConnected)return;if(!questions.length){message(status,"No practice questions are available.",true);return}
   const ids=questions.map(q=>q.id);
