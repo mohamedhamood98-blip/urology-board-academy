@@ -2030,27 +2030,6 @@ async function showAdmin(){
  const {data:isAdmin,error:adminError}=await db.rpc("is_super_admin");
  if(adminError||isAdmin!==true){message(status,"Access denied. This account is not a super administrator.",true);const out=el("button","secondary","Sign out");out.onclick=async()=>{await db.auth.signOut();showHomeDashboard()};content.append(out);return}
  adminUser=userData.user;message(status,"Administrator verified: "+adminUser.email);
- // Read-only source archive access for the two verified recovery pages.
- const recovery=el("section","item");
- recovery.append(el("h3","","AUA 2023 — Original source recovery"),el("p","muted","Private source-page downloads for verified administrators only. These files are not published to students."));
- const recoveryStatus=el("p","status","");
- for(const page of [2,36]){
-  const btn=el("button","secondary","Download original AUA 2023 page "+page);btn.type="button";
-  btn.onclick=async()=>{
-   btn.disabled=true;message(recoveryStatus,"Checking private source access…");
-   try{
-    const {data:verified,error:verifyError}=await db.rpc("is_super_admin");
-    if(verifyError||verified!==true)throw new Error("Administrator access required.");
-    const fileName="AUA2023_page_"+String(page).padStart(2,"0")+".jpg";
-    const {data:blob,error}=await db.storage.from("academy-resources").download("aua2023/"+fileName);
-    if(error||!blob||blob.size===0)throw error||new Error("Original source file unavailable.");
-    const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=fileName;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-    message(recoveryStatus,"Private source page downloaded.");
-   }catch(e){message(recoveryStatus,e?.message||String(e),true)}finally{btn.disabled=false}
-  };
-  recovery.append(btn);
- }
- recovery.append(recoveryStatus);content.append(recovery);
  const privateKelalis=el("button","","Kelalis-King-Belman — Private MCQ");privateKelalis.type="button";privateKelalis.onclick=showKelalisPrivate;content.append(privateKelalis);
  const panel=el("section","item");panel.append(el("h3","","Import AUA 2026 MCQ JSON"),el("p","muted","Select the prepared AUA_2026_MCQ_Import.json file. The importer validates the source and creates unpublished questions, choices, and answer keys."));
  const file=el("input");file.type="file";file.accept=".json,application/json";file.required=true;
