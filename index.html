@@ -1081,8 +1081,8 @@ async function showHomeDashboard(){
  hero.append(el("h2","","Master urology, one question at a time."),el("p","","Practice board-style questions, explore trusted study sources, and track your progress."));
  const actions=el("div","hero-actions"),practice=el("button","","Start studying"),dashboard=el("button","secondary","My progress");
  practice.onclick=()=>sourcePicker.scrollIntoView({block:"start",behavior:"smooth"});dashboard.onclick=showStudyDashboard;const mock=el("button","secondary","Mock Exams");mock.onclick=()=>showMockExam();const analytics=el("button","secondary","Analytics");analytics.onclick=()=>showAnalytics();const plan=el("button","secondary","My Board Study Plan");plan.onclick=()=>showStudyPlan();actions.append(practice,dashboard,mock,analytics,plan);hero.append(actions);root.append(hero);
- if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card home-daily-goal");root.append(daily);showDailyGoalCard(daily)}
  const homeResume=el("section","dashboard-tile resume-mcq-card");homeResume.hidden=true;root.append(homeResume);
+ if(typeof showDailyGoalCard==="function"){const daily=el("section","analytics-card daily-goal-card home-daily-goal");root.append(daily);showDailyGoalCard(daily)}
  const sourcePicker=el("section","source-picker");
  sourcePicker.append(el("h2","","Study sources"),el("p","muted","Choose a book or question bank to start a chapter."));
  const sourceGrid=el("div","source-picker-grid"),loading=el("p","loading-placeholder","Loading study sources…");loading.setAttribute("role","status");sourcePicker.append(loading,sourceGrid);root.append(sourcePicker);
