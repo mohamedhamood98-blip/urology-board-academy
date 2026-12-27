@@ -77,6 +77,53 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
  }catch(error){if(view.isConnected){status.textContent="Chapter Review unavailable: "+(error?.message||String(error));view.append(chapterReviewButton("Retry",()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)))}}
 }
 
+/* Resolve the next published chapter in the same order as the study catalog. */
+async function findNextPublishedChapter(chapterId){
+ const {data:current,error:currentError}=await db.from("chapters").select("id,book_id").eq("id",chapterId).eq("is_published",true).maybeSingle();
+ if(currentError)throw currentError;
+ if(!current?.book_id)throw new Error("Current chapter is unavailable.");
+ const [chapterResult,bookResult]=await Promise.all([readPublishedChapters(current.book_id),readPublishedBooks()]);
+ if(chapterResult.error)throw chapterResult.error;if(bookResult.error)throw bookResult.error;
+ const chapters=chapterResult.data||[],books=bookResult.data||[],book=books.find(b=>b.id===current.book_id);
+ const index=chapters.findIndex(c=>c.id===chapterId);
+ if(index<0||!book)throw new Error("Current chapter is unavailable in the published catalog.");
+ if(chapters[index+1])return {chapter:chapters[index+1],book};
+ // AUA annual sources appear as a single combined catalog, in descending year order.
+ if(auaBookYear(book)!==null){
+  const annual=books.filter(b=>auaBookYear(b)!==null).sort((a,b)=>auaBookYear(b)-auaBookYear(a)||String(a.title).localeCompare(String(b.title)));
+  const bookIndex=annual.findIndex(b=>b.id===book.id);
+  for(const nextBook of annual.slice(bookIndex+1)){
+   const result=await readPublishedChapters(nextBook.id);if(result.error)throw result.error;
+   if(result.data?.length)return {chapter:result.data[0],book:nextBook};
+  }
+ }
+ return null;
+}
+async function appendNextChapterButton(view,chapterId,backToChapters){
+ const button=chapterReviewButton("Next Chapter",()=>{},"chapter-finish-button");
+ button.disabled=true;const status=el("p","muted","Finding next chapter…");status.setAttribute("role","status");view.append(button,status);let fallback=null;
+ const resolve=async()=>{
+  button.disabled=true;button.textContent="Next Chapter";status.hidden=false;status.textContent="Finding next chapter…";
+  try{
+   const next=await findNextPublishedChapter(chapterId);if(!view.isConnected)return;
+   button.disabled=false;if(fallback){fallback.remove();fallback=null}
+   if(!next){button.textContent="Back to chapters";button.onclick=backToChapters;status.textContent="You have reached the last chapter.";return}
+   status.textContent="";status.hidden=true;button.title="Chapter "+next.chapter.chapter_number+": "+next.chapter.title;
+   button.onclick=async()=>{
+    button.disabled=true;
+    try{await loadChapterQuestions(next.chapter.id,next.chapter.title,null,backToChapters,{sourceTitle:next.book.title,chapterNumber:next.chapter.chapter_number})}
+    catch(error){if(view.isConnected){button.disabled=false;status.hidden=false;status.textContent="Could not open the next chapter. Tap Next Chapter to retry."}}
+   };
+  }catch(error){
+   if(!view.isConnected)return;
+   status.textContent="Could not find the next chapter. Tap to retry.";
+   button.disabled=false;button.onclick=resolve;
+   if(!fallback){fallback=chapterReviewButton("Back to chapters",backToChapters,"secondary");view.append(fallback)}
+  }
+ };
+ await resolve();
+}
+
 /* Results use latest recorded answers, not a new exam or a progress mutation. */
 function chapterResultMetrics(record){
  if(!record)return null;
@@ -113,6 +160,6 @@ async function showChapterResults(chapterId,title,backToQuestions,backToChapters
   if(result&&result.total>0&&typeof showChapterRetake==="function")view.append(chapterReviewButton("Retake Chapter",()=>showChapterRetake(chapterId,title,retry),"chapter-finish-button"));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
   if(backToReview)view.append(chapterReviewButton("Back to Chapter Review",backToReview));
-  if(backToChapters)view.append(chapterReviewButton("Back to chapters",backToChapters,""));
+  if(backToChapters)await appendNextChapterButton(view,chapterId,backToChapters);
  }catch(error){if(view.isConnected){status.textContent="Chapter result unavailable: "+(error?.message||String(error));view.append(chapterReviewButton("Retry",retry))}}
 }
