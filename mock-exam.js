@@ -91,7 +91,7 @@ async function showMockExam(){
 async function mockRenderFigures(container,q){
  try{
   if(typeof hasSaspFigure==="function"&&hasSaspFigure(q.id)){await renderSaspFigure(container,q.id);return}
-  const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page,inline_image_data").eq("question_id",q.id).order("sort_order");
+  const {data,error}=await db.from("question_images").select("storage_bucket,storage_path,source_page,inline_image_data").eq("question_id",q.id).not("storage_path","like","rafique-explanation/%").order("sort_order");
   if(error)throw error;if(!container.isConnected)return;
   if(data?.length){
    const signed=await Promise.all(data.map(async row=>({row,result:await resolveQuestionFigure(row)})));
@@ -199,7 +199,7 @@ function showMockResults(exam){
    const item=el("details","mock-result-item"),heading=el("summary","","Question "+(i+1)+(exam.flags[q.id]?" · Flagged":"")+" · "+kind);heading.classList.add(kind);const body=el("div","mock-result-body");body.append(el("p","muted",q.book+" · "+q.chapter),el("h4","",q.stem));
    const figure=el("figure","mock-figure");body.append(figure);let loaded=false;item.addEventListener("toggle",()=>{if(item.open&&!loaded){loaded=true;mockRenderFigures(figure,q)}});
    for(const choice of q.choices){const row=el("div","mock-result-choice"+(choice.id===q.correct_choice_id?" correct":choice.id===selected?" incorrect":""));row.append(el("strong","",choice.label+"."),el("span","",choice.text+(choice.id===q.correct_choice_id?" — Correct answer":choice.id===selected?" — Your answer":"")));body.append(row)}
-   body.append(el("h4","","Explanation"),el("p","",q.explanation||"No explanation is available in the question bank."));item.append(heading,body);results.append(item);
+   body.append(el("h4","","Explanation"),el("p","",q.explanation||"No explanation is available in the question bank."));const answerFigure=el("figure","mock-figure");answerFigure.hidden=true;body.append(answerFigure);let answerLoaded=false;item.addEventListener("toggle",()=>{if(item.open&&!answerLoaded){answerLoaded=true;renderAnswerFigures(answerFigure,q.id)}});item.append(heading,body);results.append(item);
   });if(!count)results.append(el("p","muted","No questions match this filter."));
  }
  filter.onchange=render;render();root.append(mockButton("Back to Mock Exams","secondary",showMockExam));
