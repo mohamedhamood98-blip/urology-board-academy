@@ -1661,15 +1661,16 @@ async function loadChapters(bookId,title){
 
 let authReturnAction=null;
 function enterStudyArea(){document.body.classList.add("study-area-active");}
+const AUTH_REDIRECT_URL="https://mohamedhamood98-blip.github.io/urology-board-academy/";
 function showStudentLogin(returnAction,mode="login",address="",recoveryId=null){
  authReturnAction=typeof returnAction==="function"?returnAction:showHomeDashboard;
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,()=>showHomeDashboard(),"Home");
- const login=mode==="login",reset=mode==="reset",forgot=mode==="forgot";
- const title={login:"Sign in",signup:"Create Account",forgot:"Send reset link",reset:"Update password"}[mode];
+ const login=mode==="login",reset=mode==="reset",forgot=mode==="forgot",resend=mode==="resend",emailOnly=forgot||resend;
+ const title={login:"Sign in",signup:"Create Account",forgot:"Send reset link",resend:"Resend confirmation email",reset:"Update password"}[mode];
  const form=el("form","item"),status=el("p","status",""),submit=el("button","",title);
  status.setAttribute("role","status");submit.type="submit";
- content.append(el("h2","",forgot?"Forgot password?":title),form);
+ content.append(el("h2","",forgot?"Forgot password?":resend?"Confirm your email":title),form);
  function field(label,type,auto){
   const input=el("input"),caption=el("label","",label);
   input.id="auth-"+auto;caption.htmlFor=input.id;input.type=type;input.required=true;input.autocomplete=auto;
@@ -1677,7 +1678,7 @@ function showStudentLogin(returnAction,mode="login",address="",recoveryId=null){
  }
  const email=reset?null:field("Email","email","username");
  if(email)email.value=address;
- const pw=forgot?null:field(login?"Password":"New password","password",login?"current-password":"new-password");
+ const pw=emailOnly?null:field(login?"Password":"New password","password",login?"current-password":"new-password");
  function action(label,fn){
   const b=el("button","secondary",label);b.type="button";b.onclick=fn;form.append(b);return b;
  }
@@ -1687,12 +1688,12 @@ function showStudentLogin(returnAction,mode="login",address="",recoveryId=null){
  }
  form.append(submit,status);
  const go=m=>showStudentLogin(authReturnAction,m,email?.value.trim()||"");
- if(login){action("Create Account",()=>go("signup"));action("Forgot password?",()=>go("forgot"))}
- else if(!reset)action("Back to sign in",()=>go("login"));
+ if(login){action("Create Account",()=>go("signup"));action("Forgot password?",()=>go("forgot"));action("Resend confirmation email",()=>go("resend"))}
+ else if(!reset){action("Back to sign in",()=>go("login"));if(mode==="signup")action("Resend confirmation email",()=>go("resend"))}
  else form.prepend(el("p","muted","Set a new password for "+address));
  form.onsubmit=async e=>{
   e.preventDefault();if(submit.disabled)return;
-  const addr=email?.value.trim(),redirectTo=location.origin+location.pathname;
+  const addr=email?.value.trim(),redirectTo=AUTH_REDIRECT_URL;
   for(const b of form.querySelectorAll("button"))b.disabled=true;
   message(status,"Please wait…");
   try{
@@ -1702,19 +1703,23 @@ function showStudentLogin(returnAction,mode="login",address="",recoveryId=null){
    }
    const {data,error}=await (login?db.auth.signInWithPassword({email:addr,password:pw.value}):
     forgot?db.auth.resetPasswordForEmail(addr,{redirectTo}):
+    resend?db.auth.resend({type:"signup",email:addr,options:{emailRedirectTo:redirectTo}}):
     reset?db.auth.updateUser({password:pw.value}):
     db.auth.signUp({email:addr,password:pw.value,options:{emailRedirectTo:redirectTo}}));
    if(error)throw error;
    if(pw)pw.value="";
    if(!form.isConnected)return;
    if(forgot)return message(status,"If your account exists, check your inbox and spam folder for a reset link.");
-   if(!login&&!reset&&!data.session)return message(status,"Check your inbox and spam folder for a confirmation link. If already registered, sign in or reset your password.");
+   if(resend||(!login&&!reset&&!data?.session))return message(status,"If confirmation is needed, a link has been requested. Check your inbox and spam. Use the newest link only. If it does not arrive, wait before resending.");
    studentUser=data.user;adminUser=null;catalogCache.clear();
    const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();
-  }catch(err){message(status,err.status===429?"Too many requests. Please try again later.":err.message||"Please try again.",true)}
+  }catch(err){message(status,err.status===429?"Too many requests. Please wait before trying again.":err.code==="email_not_confirmed"?"Email not confirmed. Use Resend confirmation email, then open the newest link.":err.message||"Please try again.",true)}
   finally{for(const b of form.querySelectorAll("button"))b.disabled=false}
  };
 }
+const authCallbackParams=new URLSearchParams(location.hash.replace(/^#/,""));
+const authCallbackQuery=new URLSearchParams(location.search);
+const authCallbackError=authCallbackParams.get("error_code")||authCallbackQuery.get("error_code")||authCallbackParams.get("error")||authCallbackQuery.get("error");
 db.auth.onAuthStateChange((event,session)=>{
  if(event==="PASSWORD_RECOVERY"&&session?.user)setTimeout(()=>showStudentLogin(showHomeDashboard,"reset",session.user.email,session.user.id),0);
 });
@@ -2481,8 +2486,17 @@ async function showAdmin(){
 
 // Initialize offline storage and the app shell independently of the library view.
 initOfflineSupport().catch(error=>console.warn("Offline initialization failed:",error));
-// Render the fast home dashboard as soon as the app opens.
-showHomeDashboard().catch(error=>{
+// Render the home dashboard or handle an expired authentication callback.
+(async()=>{
+ if(authCallbackError){
+  history.replaceState(history.state,"",location.pathname);
+  showStudentLogin(showHomeDashboard);
+  const status=content.querySelector("form .status");
+  if(status)message(status,"This email link is invalid or expired. Request a new confirmation or password reset email and use the latest link.",true);
+  return;
+ }
+ await showHomeDashboard();
+})().catch(error=>{
  const panel=document.getElementById("content");
  if(panel){
   panel.replaceChildren();
