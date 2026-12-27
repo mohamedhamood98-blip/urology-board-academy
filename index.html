@@ -1661,19 +1661,63 @@ async function loadChapters(bookId,title){
 
 let authReturnAction=null;
 function enterStudyArea(){document.body.classList.add("study-area-active");}
-async function showStudentLogin(returnAction){
+function showStudentLogin(returnAction,mode="login",address="",recoveryId=null){
  authReturnAction=typeof returnAction==="function"?returnAction:showHomeDashboard;
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,()=>showHomeDashboard(),"Home");
- content.append(el("h2","","Sign in"),el("p","muted","Sign in with your academy account to answer questions and save progress."));
- const form=el("form","item");const email=el("input");email.type="email";email.required=true;email.autocomplete="username";email.placeholder="Email address";
- const password=el("input");password.type="password";password.required=true;password.autocomplete="current-password";password.placeholder="Password";
- const status=el("p","status","");const submit=el("button","","Sign in");submit.type="submit";
- form.append(el("label","","Email"),email,el("label","","Password"),password,submit,status);
- form.onsubmit=async e=>{e.preventDefault();submit.disabled=true;message(status,"Signing in...");const {data,error}=await db.auth.signInWithPassword({email:email.value.trim(),password:password.value});submit.disabled=false;if(error){message(status,error.message,true);return}studentUser=data.user;catalogCache.clear();const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();};
- content.append(form);
- const forgot=el("button","secondary","Back to Home");forgot.onclick=showHomeDashboard;content.append(forgot);
+ const login=mode==="login",reset=mode==="reset",forgot=mode==="forgot";
+ const title={login:"Sign in",signup:"Create Account",forgot:"Send reset link",reset:"Update password"}[mode];
+ const form=el("form","item"),status=el("p","status",""),submit=el("button","",title);
+ status.setAttribute("role","status");submit.type="submit";
+ content.append(el("h2","",forgot?"Forgot password?":title),form);
+ function field(label,type,auto){
+  const input=el("input"),caption=el("label","",label);
+  input.id="auth-"+auto;caption.htmlFor=input.id;input.type=type;input.required=true;input.autocomplete=auto;
+  form.append(caption,input);return input;
+ }
+ const email=reset?null:field("Email","email","username");
+ if(email)email.value=address;
+ const pw=forgot?null:field(login?"Password":"New password","password",login?"current-password":"new-password");
+ function action(label,fn){
+  const b=el("button","secondary",label);b.type="button";b.onclick=fn;form.append(b);return b;
+ }
+ if(pw){
+  if(!login){pw.minLength=8;pw.placeholder="At least 8 characters"}
+  const toggle=action("Show password",()=>{pw.type=pw.type==="password"?"text":"password";toggle.textContent=pw.type==="password"?"Show password":"Hide password"});
+ }
+ form.append(submit,status);
+ const go=m=>showStudentLogin(authReturnAction,m,email?.value.trim()||"");
+ if(login){action("Create Account",()=>go("signup"));action("Forgot password?",()=>go("forgot"))}
+ else if(!reset)action("Back to sign in",()=>go("login"));
+ else form.prepend(el("p","muted","Set a new password for "+address));
+ form.onsubmit=async e=>{
+  e.preventDefault();if(submit.disabled)return;
+  const addr=email?.value.trim(),redirectTo=location.origin+location.pathname;
+  for(const b of form.querySelectorAll("button"))b.disabled=true;
+  message(status,"Please wait…");
+  try{
+   if(reset){
+    const check=await db.auth.getUser();
+    if(!recoveryId||check.data?.user?.id!==recoveryId)throw Error("Request a new reset link.");
+   }
+   const {data,error}=await (login?db.auth.signInWithPassword({email:addr,password:pw.value}):
+    forgot?db.auth.resetPasswordForEmail(addr,{redirectTo}):
+    reset?db.auth.updateUser({password:pw.value}):
+    db.auth.signUp({email:addr,password:pw.value,options:{emailRedirectTo:redirectTo}}));
+   if(error)throw error;
+   if(pw)pw.value="";
+   if(!form.isConnected)return;
+   if(forgot)return message(status,"If your account exists, check your inbox and spam folder for a reset link.");
+   if(!login&&!reset&&!data.session)return message(status,"Check your inbox and spam folder for a confirmation link. If already registered, sign in or reset your password.");
+   studentUser=data.user;adminUser=null;catalogCache.clear();
+   const next=authReturnAction||showHomeDashboard;authReturnAction=null;await next();
+  }catch(err){message(status,err.status===429?"Too many requests. Please try again later.":err.message||"Please try again.",true)}
+  finally{for(const b of form.querySelectorAll("button"))b.disabled=false}
+ };
 }
+db.auth.onAuthStateChange((event,session)=>{
+ if(event==="PASSWORD_RECOVERY"&&session?.user)setTimeout(()=>showStudentLogin(showHomeDashboard,"reset",session.user.email,session.user.id),0);
+});
 async function showQuestionBank(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
