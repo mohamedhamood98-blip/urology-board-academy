@@ -1670,6 +1670,116 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  }
  await render();
 }
+// Private, source-matched pediatric MCQ bank. Only the existing super-administrator can read unpublished content (RLS).
+const KELALIS_PRIVATE_BOOK_ID="7edb5b5f-ccfc-5804-8659-dc912b75e51a";
+const KELALIS_HELD_IDS=new Set(["4fe4b680-4666-5652-b250-5779b91db84b","b670dfdd-297a-58f3-a0f1-a87bf5d8ab3f"]);
+const KELALIS_FIGURE_IDS=new Set(["e1372ed3-4bb2-56e9-b32b-3318466e6bb5","78405eef-e3a1-5918-99a4-477cbe32cf67"]);
+// Inline figures are private, validated JPEGs used when no Storage upload is available.
+async function resolveQuestionFigure(row){
+ const inline=row.inline_image_data;
+ if(typeof inline==="string"&&inline.length<=1000000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(inline))return {data:{signedUrl:inline},error:null};
+ if(inline!=null)return {data:null,error:new Error("Invalid inline question figure")};
+ return db.storage.from(row.storage_bucket).createSignedUrl(row.storage_path,3600);
+}
+
+async function getKelalisAdmin(){
+ const {data:userData,error:userError}=await db.auth.getUser();
+ if(userError||!userData?.user)return null;
+ const {data:isAdmin,error:adminError}=await db.rpc("is_super_admin");
+ return !adminError&&isAdmin===true?userData.user:null;
+}
+function kelalisPrivateView(title,back){
+ setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();
+ content.dataset.view="kelalis-private";const view=el("section","card");content.append(view);addViewBack(view,back,"Back");view.append(el("h2","",title));return view;
+}
+async function showKelalisPrivate(){
+ const view=kelalisPrivateView("Kelalis-King-Belman · Private MCQ",showAdmin);
+ view.append(el("p","muted","2009 edition · Historical source answers, not current-guideline verified. Two source-disputed items are withheld. Available only to the authorized administrator."));
+ const status=el("p","status","Verifying access…");view.append(status);
+ try{
+  const admin=await getKelalisAdmin();if(!view.isConnected)return;
+  if(!admin){message(status,"Administrator access required.",true);return}
+  const {data:chapters,error}=await db.from("chapters").select("id,chapter_number,title").eq("book_id",KELALIS_PRIVATE_BOOK_ID).eq("is_published",false).order("sort_order");
+  if(error)throw error;if(!view.isConnected)return;
+  if(!chapters?.length){message(status,"No private chapters are available.",true);return}
+  const {data:rows,error:qError}=await db.from("questions").select("id,chapter_id").in("chapter_id",chapters.map(c=>c.id)).eq("is_published",false);
+  if(qError)throw qError;if(!view.isConnected)return;
+  const counts=new Map();for(const q of rows||[]){if(!KELALIS_HELD_IDS.has(q.id))counts.set(q.chapter_id,(counts.get(q.chapter_id)||0)+1)}
+  status.textContent=chapters.length+" chapters · "+Array.from(counts.values()).reduce((a,n)=>a+n,0)+" practice questions";
+  const search=el("input");search.type="search";search.placeholder="Find a chapter";search.setAttribute("aria-label","Find a pediatric urology chapter");
+  const list=el("div","chapter-list");view.append(search,list);
+  function draw(){
+   list.replaceChildren();const term=search.value.trim().toLowerCase();
+   for(const chapter of chapters){const title="Chapter "+chapter.chapter_number+": "+chapter.title;if(term&&!title.toLowerCase().includes(term))continue;
+    const b=el("button","chapter-row chapter-row-clickable");b.type="button";b.style.cssText="width:100%;text-align:left;display:block;margin:8px 0;padding:14px";b.append(el("strong","chapter-title",title),el("div","muted",(counts.get(chapter.id)||0)+" MCQs"));b.onclick=()=>openKelalisPrivateChapter(chapter.id);list.append(b)}
+   if(!list.children.length)list.append(el("p","muted","No chapters match your search."));
+  }
+  search.oninput=draw;draw();
+ }catch(error){if(view.isConnected)message(status,error?.message||"Unable to load the private bank.",true)}
+}
+async function openKelalisPrivateChapter(chapterId){
+ const view=kelalisPrivateView("Private MCQ practice",showKelalisPrivate);
+ const status=el("p","status","Verifying access and loading questions…");view.append(status);
+ try{
+  const admin=await getKelalisAdmin();if(!view.isConnected)return;
+  if(!admin){message(status,"Administrator access required.",true);return}
+  const {data:chapter,error:chErr}=await db.from("chapters").select("id,chapter_number,title").eq("id",chapterId).eq("book_id",KELALIS_PRIVATE_BOOK_ID).eq("is_published",false).maybeSingle();
+  if(chErr)throw chErr;if(!chapter)throw new Error("Private chapter unavailable.");
+  const {data:allQuestions,error:qErr}=await db.from("questions").select("id,question_text,source_question_number,reference_text").eq("chapter_id",chapterId).eq("is_published",false).order("source_question_number");if(qErr)throw qErr;
+  const questions=(allQuestions||[]).filter(q=>!KELALIS_HELD_IDS.has(q.id));
+  if(!view.isConnected)return;if(!questions.length){message(status,"No practice questions are available.",true);return}
+  const ids=questions.map(q=>q.id);
+  const [cr,kr,ir]=await Promise.all([
+   db.from("answer_choices").select("id,question_id,choice_label,choice_text,sort_order").in("question_id",ids).order("sort_order"),
+   db.from("question_keys").select("question_id,correct_choice_id,explanation").in("question_id",ids),
+   db.from("question_images").select("question_id,storage_bucket,storage_path,source_page,inline_image_data").in("question_id",ids).order("sort_order")
+  ]);
+  if(cr.error||kr.error||ir.error)throw cr.error||kr.error||ir.error;if(!view.isConnected)return;
+  const choices=new Map(),keys=new Map((kr.data||[]).map(k=>[k.question_id,k])),figures=new Map();
+  for(const c of cr.data||[]){if(!choices.has(c.question_id))choices.set(c.question_id,[]);choices.get(c.question_id).push(c)}
+  for(const im of ir.data||[]){if(!figures.has(im.question_id))figures.set(im.question_id,[]);figures.get(im.question_id).push(im)}
+  const answersKey="kelalis_private_answers_"+chapterId,stored=readStudyLocal(admin.id,answersKey,{});let answers=stored&&typeof stored==="object"&&!Array.isArray(stored)?stored:{};
+  for(const q of questions){if(answers[q.id]&&!(choices.get(q.id)||[]).some(c=>c.id===answers[q.id]))delete answers[q.id]}
+  let index=Math.max(0,questions.findIndex(q=>!answers[q.id])),version=0;
+  const shell=el("div","mcq-shell"),text=el("div","mcq-question"),figure=el("figure","mcq-source-figure"),opts=el("div","mcq-choice-group"),feedback=el("div","mcq-feedback hidden"),counter=el("p","mcq-bottom-count"),source=el("p","muted"),nav=el("div","row"),previous=el("button","secondary","Previous"),submit=el("button","mcq-submit","Submit answer"),next=el("button","secondary","Next");
+  for(const b of [previous,submit,next])b.type="button";
+  text.style.whiteSpace="pre-line";figure.hidden=true;opts.setAttribute("role","radiogroup");opts.setAttribute("aria-label","Answer choices");feedback.setAttribute("aria-live","polite");
+  view.querySelector("h2").textContent="MCQ · "+chapter.title;status.className="muted";status.textContent="Private study · Progress is saved only on this device.";
+  nav.append(previous,submit,next);shell.append(counter,text,figure,opts,feedback,source,nav);view.append(shell);
+  function updateCount(){let answered=0,correct=0;for(const q of questions){if(answers[q.id]){answered++;if(answers[q.id]===keys.get(q.id)?.correct_choice_id)correct++}}
+   counter.textContent="Question "+(index+1)+" / "+questions.length+" · Answered "+answered+" · Correct "+correct}
+  function showFeedback(q){
+   const answer=answers[q.id],key=keys.get(q.id),items=choices.get(q.id)||[],right=items.find(c=>c.id===key?.correct_choice_id);
+   if(!answer||!right)return;
+   for(const label of opts.querySelectorAll(".mcq-option")){const input=label.querySelector("input");if(!input)continue;input.checked=input.value===answer;input.disabled=true;if(input.value===right.id)label.classList.add("answer-correct");else if(input.checked)label.classList.add("answer-incorrect")}
+   const correct=answer===right.id;feedback.className="mcq-feedback "+(correct?"correct":"incorrect");feedback.replaceChildren(el("strong","",(correct?"Correct. ":"Incorrect. Correct answer: ")+right.choice_label+" — "+right.choice_text),el("p","",key.explanation||"No source explanation supplied."));
+   submit.disabled=true;submit.textContent="Submitted";updateCount();
+  }
+  async function render(){
+   const q=questions[index],token=++version,items=choices.get(q.id)||[],key=keys.get(q.id);
+   text.textContent=q.question_text;source.textContent=q.reference_text||"";opts.replaceChildren();feedback.className="mcq-feedback hidden";feedback.replaceChildren();figure.hidden=true;figure.replaceChildren();submit.disabled=true;submit.textContent="Submit answer";previous.disabled=index===0;next.disabled=index===questions.length-1;updateCount();
+   if(!key||!items.some(c=>c.id===key.correct_choice_id)){feedback.className="mcq-feedback incorrect";feedback.textContent="Answer key unavailable. This item cannot be graded.";return}
+   for(const c of items){
+    const label=el("label","mcq-option"),radio=el("input");radio.type="radio";radio.name="kelalisAnswer";radio.value=c.id;radio.disabled=true;label.append(radio,el("span","mcq-choice-letter",c.choice_label),el("span","mcq-choice-text",c.choice_text));opts.append(label)
+   }
+   if(KELALIS_FIGURE_IDS.has(q.id)){
+    const ims=figures.get(q.id)||[];if(!ims.length){feedback.className="mcq-feedback incorrect";feedback.textContent="Required source figure is unavailable.";return}
+    for(const item of ims){
+     const result=await resolveQuestionFigure(item);if(token!==version||!view.isConnected)return;
+     if(result.error||!result.data?.signedUrl){feedback.className="mcq-feedback incorrect";feedback.textContent="Required source figure is unavailable.";return}
+     const img=el("img","mcq-original-image");img.src=result.data.signedUrl;img.alt="Original ultrasound figure, printed page "+item.source_page;img.style.cssText="display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:12px auto";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Enlarge original ultrasound");img.onclick=()=>openStudyImage(img);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(img)}};figure.append(img);figure.hidden=false;
+    }
+   }
+   if(token!==version||!view.isConnected)return;
+   if(answers[q.id]){showFeedback(q);return}
+   for(const radio of opts.querySelectorAll("input")){radio.disabled=false;radio.onchange=()=>{submit.disabled=false}}
+  }
+  submit.onclick=()=>{const q=questions[index],radio=opts.querySelector("input:checked");if(!radio||radio.disabled||answers[q.id])return;answers[q.id]=radio.value;const persisted=writeStudyLocal(admin.id,answersKey,answers);if(!persisted)status.textContent="Progress is available in this session but could not be saved on this device.";showFeedback(q)};
+  previous.onclick=()=>{if(index>0){index--;render();window.scrollTo({top:0,behavior:"smooth"})}};
+  next.onclick=()=>{if(index<questions.length-1){index++;render();window.scrollTo({top:0,behavior:"smooth"})}};
+  await render();
+ }catch(error){if(view.isConnected)message(status,error?.message||"Unable to load private chapter.",true)}
+}
 async function showAdmin(){
  setWelcomeVisible(false);leaveStudyArea();content.replaceChildren();
  addViewBack(content,showHomeDashboard,"Home");
@@ -1680,6 +1790,7 @@ async function showAdmin(){
  const {data:isAdmin,error:adminError}=await db.rpc("is_super_admin");
  if(adminError||isAdmin!==true){message(status,"Access denied. This account is not a super administrator.",true);const out=el("button","secondary","Sign out");out.onclick=async()=>{await db.auth.signOut();showHomeDashboard()};content.append(out);return}
  adminUser=userData.user;message(status,"Administrator verified: "+adminUser.email);
+ const privateKelalis=el("button","","Kelalis-King-Belman — Private MCQ");privateKelalis.type="button";privateKelalis.onclick=showKelalisPrivate;content.append(privateKelalis);
  const panel=el("section","item");panel.append(el("h3","","Import AUA 2026 MCQ JSON"),el("p","muted","Select the prepared AUA_2026_MCQ_Import.json file. The importer validates the source and creates unpublished questions, choices, and answer keys."));
  const file=el("input");file.type="file";file.accept=".json,application/json";file.required=true;
  const preview=el("p","muted","No file selected.");const run=el("button","","Validate and import");run.disabled=true;const result=el("div","status","");
