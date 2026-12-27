@@ -1189,7 +1189,7 @@ async function loadAuaPdfDocument(){
   return data.signedUrl;
  })();
  const url=await auaPdfUrlPromise;
- if(!auaPdfDocumentPromise)auaPdfDocumentPromise=window.pdfjsLib.getDocument({url}).promise;
+ if(!auaPdfDocumentPromise)auaPdfDocumentPromise=window.pdfjsLib.getDocument({url,isEvalSupported:false}).promise;
  return auaPdfDocumentPromise;
 }
 async function renderAuaOriginalPdfPage(container,questionNumber){
@@ -1240,7 +1240,7 @@ async function loadSaspPdfDocument(){
   saspPdfDocumentPromise=(async()=>{
    const {data,error}=await db.storage.from("academy-resources").createSignedUrl(SASP_PDF_PATH,3600);
    if(error||!data?.signedUrl)throw error||new Error("Could not create a secure source PDF link.");
-   return window.pdfjsLib.getDocument({url:data.signedUrl}).promise;
+   return window.pdfjsLib.getDocument({url:data.signedUrl,isEvalSupported:false}).promise;
   })();
  }
  const pending=saspPdfDocumentPromise;
