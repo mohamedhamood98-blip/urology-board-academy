@@ -1781,7 +1781,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId,returnAction,studyOptions));return}
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();document.body.classList.add("mcq-focus-mode");content.replaceChildren();content.dataset.view="mcq";
  addViewBack(content,returnAction,"Back");
- const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));if(!reviewMode)addFrcsEmqFigures(root,chapterId);
+ const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
  const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
  const {data:allQuestions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic,source_question_number,question_type").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
  if(error){message(status,error.message,true);return}
@@ -1819,7 +1819,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  notes.id="mcqPersonalNote";note.setAttribute("aria-label","Personal study note");noteStatus.setAttribute("role","status");notes.append(noteLabel,note,noteStatus);
  const noteIndicator=el("button","mcq-note-indicator","Saved personal note");noteIndicator.type="button";noteIndicator.hidden=true;noteIndicator.setAttribute("aria-controls",notes.id);noteIndicator.title="Open your saved personal note";noteIndicator.onclick=()=>{notes.open=true;noteLabel.focus({preventScroll:true});notes.scrollIntoView({block:"start",behavior:"auto"})};meta.append(noteIndicator);
  function updateNoteIndicator(savedText){const hasNote=typeof savedText==="string"&&savedText.trim().length>0;noteIndicator.hidden=!hasNote;notes.classList.toggle("has-saved-note",hasNote);noteLabel.textContent=hasNote?"Personal note · Saved":"Personal note"}
- reading.append(stem,sourceFigure,choicesBox,bottomCount,feedback,notes,chapterIndex);
+ if(!reviewMode)addFrcsEmqFigures(reading,chapterId);reading.append(stem,sourceFigure,choicesBox,bottomCount,feedback,notes,chapterIndex);
  root.classList.add("mcq-ready");applyMcqFontSize(root,getMcqFontSize());root.replaceChildren(toolbar,meta,reading,navigation);
  function updateCompletion(){const answered=questionResults.filter(x=>x!==null).length;scoreTool.textContent=answered+" / "+questions.length;completionFill.style.width=(answered/questions.length*100)+"%";completion.setAttribute("aria-valuenow",String(answered));scoreTool.setAttribute("aria-label",answered+" of "+questions.length+" questions answered")}
 
