@@ -1905,7 +1905,7 @@ const KELALIS_FIGURE_IDS=new Set(["e1372ed3-4bb2-56e9-b32b-3318466e6bb5","78405e
 // Inline figures are private, validated JPEGs used when no Storage upload is available.
 
 // FRCS source assets are read from RLS-protected Supabase tables, never from public GitHub files.
-const FRCS_EMQ_FIGURE_CHAPTERS=new Set(["496393f6-18ad-43a2-bb86-816cdf3b3ecf","acfb079b-14c1-4888-b527-96ea6fbe224d","a98c0a6f-6f7e-4cd7-839c-538389f8d588","1b38dbec-f122-4491-b360-e51f1191f721","e9aab2ad-9e75-4764-aea2-498e22c0b3d8","934c1284-ab39-4f17-9a0c-96801ed425b0","9e841e1d-7e0a-47df-acf2-089c9830432b","b9f673ba-2210-47da-883a-08ea9fce3017"]);
+const FRCS_EMQ_FIGURE_CHAPTERS=new Set(["496393f6-18ad-43a2-bb86-816cdf3b3ecf","acfb079b-14c1-4888-b527-96ea6fbe224d","a98c0a6f-6f7e-4cd7-839c-538389f8d588","3f6952d5-7055-49d7-9a89-34c05b7c5784","1b38dbec-f122-4491-b360-e51f1191f721","e9aab2ad-9e75-4764-aea2-498e22c0b3d8","934c1284-ab39-4f17-9a0c-96801ed425b0","9e841e1d-7e0a-47df-acf2-089c9830432b","b9f673ba-2210-47da-883a-08ea9fce3017"]);
 function addFrcsEmqFigures(root,chapterId){
  if(!FRCS_EMQ_FIGURE_CHAPTERS.has(chapterId))return;
  const disclosure=el("details","mcq-notes"),body=el("div","");
