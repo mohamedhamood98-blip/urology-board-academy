@@ -712,8 +712,18 @@ body.dark .mcq-shell .mcq-feedback.incorrect .mcq-feedback-explanation{
  color:var(--mcq-reading)!important;font-weight:400
 }
 body.dark .mcq-shell .mcq-feedback-answer{font-weight:500}
+
+/* Per-book totals and unique completed MCQs, including grouped AUA years. */
+.book-progress-summary{display:grid;gap:7px;width:100%;min-width:0;grid-column:1/-1;flex:1 1 100%;padding:9px 0 2px;border-top:1px solid var(--border);text-align:left;font-size:13px;line-height:1.35;color:var(--muted);font-weight:400}
+.book-progress-line{display:flex;align-items:baseline;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.book-progress-line strong{color:var(--text);font-size:15px;font-weight:650}
+.book-progress-percent{color:var(--accent);font-size:13px;font-weight:650}
+.book-progress-meter{display:block;height:7px;background:var(--border);border-radius:99px;overflow:hidden}
+.book-progress-meter>span{display:block;height:100%;background:var(--accent);border-radius:99px}
+.book-progress-detail{font-size:12px;color:var(--muted)}
+.source-card .book-progress-summary{align-self:end}
 </style>
-<!-- deployment-refresh-615db1e7 -->
+<!-- deployment-refresh-book-progress-v1 -->
 </head>
 <body>
 <header><button id="appMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="appMenu" aria-expanded="false" onclick="toggleAppMenu()">☰</button><div class="brand"><img class="brand-mark" src="./icons/icon.svg?v=71" alt="" aria-hidden="true" width="44" height="44"><div><h1>UroExpert</h1><p class="brand-subtitle">Urology Board Academy</p></div></div><div class="header-actions"><button id="themeToggle" class="theme-toggle" type="button" onclick="toggleTheme()">🌙 Dark mode</button><button id="bookmarkToggle" class="bookmark-toggle hidden" type="button" title="Bookmark this question" aria-label="Bookmark this question" onclick="toggleCurrentBookmark()">☆</button></div></header>
@@ -785,6 +795,64 @@ function groupStudySources(books){
  return result;
 }
 function openStudySource(book,back){chapterListBack=back;return book.auaBooks?showAuaYears(book.auaBooks,back):loadChapters(book.id,book.title)}
+// The server returns only the current account's aggregate counts. Refresh on
+// every return to a book list, rather than retaining another student's progress.
+async function readBookProgress(){
+ try{
+  const {data:auth,error:authError}=await db.auth.getSession(),user=auth?.session?.user;
+  if(authError||!user||user.is_anonymous)return {kind:"signin"};
+  if(!navigator.onLine){
+   const pkg=await getOfflinePackage(),owner=await getOfflineUser(pkg);
+   if(!pkg||owner?.id!==user.id)return {kind:"unavailable"};
+   const chapters=new Map((pkg.chapters||[]).map(c=>[c.id,c.book_id]));
+   const rows=new Map((pkg.books||[]).map(b=>[b.id,{book_id:b.id,total_mcqs:0,answered_mcqs:0}]));
+   const questions=new Map();
+   for(const q of pkg.questions||[]){const bookId=chapters.get(q.chapter_id);if(!rows.has(bookId)||questions.has(q.id))continue;questions.set(q.id,bookId);rows.get(bookId).total_mcqs++}
+   const {data:current,error:currentError}=await db.auth.getSession();
+   if(currentError||current?.session?.user?.id!==user.id)return {kind:"signin"};
+   const answers=await getOfflineAnswers([...questions.keys()],user.id),seen=new Set();
+   for(const a of answers){if(a.user_id!==user.id||typeof a.is_correct!=="boolean"||seen.has(a.question_id)||!questions.has(a.question_id))continue;seen.add(a.question_id);rows.get(questions.get(a.question_id)).answered_mcqs++}
+   return {kind:"offline",rows};
+  }
+  const {data,error}=await db.rpc("uroexpert_book_progress_v1");
+  if(error||!Array.isArray(data))return {kind:"unavailable"};
+  const {data:current,error:currentError}=await db.auth.getSession();
+  if(currentError||current?.session?.user?.id!==user.id)return {kind:"signin"};
+  return {kind:"online",rows:new Map(data.map(row=>[row.book_id,row]))};
+ }catch(error){console.warn("Book progress unavailable:",error?.message||error);return {kind:"unavailable"}}
+}
+function bookProgressTotals(book,result){
+ if(!result?.rows)return null;
+ const ids=book.auaBooks?book.auaBooks.map(b=>b.id):[book.id];
+ let total=0,answered=0;
+ for(const id of new Set(ids)){
+  const row=result.rows.get(id);if(!row)return null;
+  const t=Number(row.total_mcqs),a=Number(row.answered_mcqs);
+  if(row.total_mcqs==null||row.answered_mcqs==null||!Number.isSafeInteger(t)||!Number.isSafeInteger(a)||t<0||a<0||a>t)return null;
+  total+=t;answered+=a;
+ }
+ return {total,answered,percent:total?Math.round(answered/total*100):0};
+}
+function makeBookProgress(book){
+ const box=el("span","book-progress-summary","Loading MCQ progress…");
+ return {box,book};
+}
+function renderBookProgress(target,book,result){
+ if(!target.isConnected)return;
+ const stat=bookProgressTotals(book,result);
+ if(!stat){target.textContent=result?.kind==="signin"?"Sign in to see MCQ progress":"MCQ progress unavailable";return}
+ const format=n=>n.toLocaleString("en-US");
+ const line=el("span","book-progress-line"),label=el("strong","",format(stat.answered)+" / "+format(stat.total)+" MCQs completed"),pct=el("span","book-progress-percent",stat.percent+"%");
+ line.append(label,pct);
+ const meter=el("span","book-progress-meter"),fill=el("span");fill.style.width=stat.percent+"%";meter.setAttribute("aria-hidden","true");meter.append(fill);
+ target.replaceChildren(line,meter);
+ if(result.kind==="offline")target.append(el("span","book-progress-detail","Offline · answers saved on this device only"));
+}
+async function fillBookProgress(cards){
+ if(!cards.length)return;
+ const result=await readBookProgress();
+ for(const {box,book} of cards)renderBookProgress(box,book,result);
+}
 function readPublishedChapters(bookId){
  if(!navigator.onLine)return getOfflinePackage().then(pkg=>({data:(pkg?.chapters||[]).filter(c=>c.book_id===bookId).sort((a,b)=>(a.sort_order??0)-(b.sort_order??0))}));
  return cachedPublicQuery("chapters:"+bookId,()=>db.from("chapters").select("id,chapter_number,title,description,part_number,part_title").eq("book_id",bookId).eq("is_published",true).order("sort_order"));
@@ -1250,11 +1318,14 @@ async function showHomeDashboard(){
    if(error)throw error;
    loading.remove();
    if(!books?.length){sourceGrid.append(el("p","muted","No published study sources are available yet."));return}
+   const progressCards=[];
    groupStudySources(books).forEach(book=>{
     const tile=el("button","source-card"),name=el("span","source-name",book.title),hint=el("span","source-hint",[book.author,book.edition].filter(Boolean).join(" · ")||"Open chapters"),arrow=el("span","source-arrow","→");
-    arrow.setAttribute("aria-hidden","true");tile.append(name,hint,arrow);tile.setAttribute("aria-label","Open chapters for "+book.title);
+    const progress=makeBookProgress(book);progressCards.push(progress);
+    arrow.setAttribute("aria-hidden","true");tile.append(name,hint,arrow,progress.box);tile.setAttribute("aria-label","Open chapters for "+book.title);
     tile.onclick=()=>openStudySource(book,showHomeDashboard);sourceGrid.append(tile);
    });
+   await fillBookProgress(progressCards);
   }catch(error){loading.textContent="Sources could not be loaded: "+(error.message||String(error));const retry=el("button","secondary","Retry");retry.onclick=showHomeDashboard;sourcePicker.append(retry)}
  })();
  const statsTask=(async()=>{
@@ -1470,13 +1541,15 @@ async function showLibrary(){
    pending.remove();
    if(!data?.length){bookSection.append(el("p","muted",navigator.onLine?"No published books are available yet.":"No offline library is saved on this device."));return}
    bookSection.append(el("h3","","Books"));
+   const progressCards=[];
    groupStudySources(data).forEach(b=>{
     const box=el("div","item library-book-card");box.setAttribute("role","button");box.setAttribute("tabindex","0");box.setAttribute("aria-label","Open chapters for "+b.title);
     const openBook=()=>openStudySource(b,showLibrary);
     box.onclick=openBook;box.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openBook()}};
     box.append(el("h3","",b.title),el("p","muted",[b.author,b.edition].filter(Boolean).join(" · ")));
-    const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};box.append(btn);bookSection.append(box)
+    const btn=el("button","","View Chapters");btn.onclick=e=>{e.stopPropagation();openBook()};const progress=makeBookProgress(b);progressCards.push(progress);box.append(btn,progress.box);bookSection.append(box)
    });
+   await fillBookProgress(progressCards);
   }catch(error){if(view.isConnected)pending.textContent="Books could not be loaded: "+(error.message||String(error))}
  })();
  const resourceTask=(async()=>{
@@ -1605,11 +1678,12 @@ function renderAuaYearCards(entries,onChoose){
   if(!entry.chapters.length){card.disabled=true;count.textContent=entry.error?"Chapters unavailable":"No published chapters";}
   list.append(card);rows.push({entry,count,pct,fill});
  }
- return {list,updateProgress(progress,tracking){for(const {entry,count,pct,fill} of rows){if(!entry.chapters.length)continue;const totals=entry.chapters.reduce((acc,c)=>{for(const t of progress.get(c.id)||[]){acc.total+=t.total;acc.done+=t.done}return acc},{total:0,done:0});count.textContent=(tracking?totals.done:"—")+"/"+totals.total+" MCQs";const percent=tracking&&totals.total?Math.round(totals.done/totals.total*100):null;pct.textContent=percent===null?"—":percent+"%";fill.style.width=(percent||0)+"%"}}};
+ return {list,updateBookProgress(result){for(const {entry,count,pct,fill} of rows){const v=bookProgressTotals(entry.book,result);if(!v||!entry.chapters.length)continue;count.textContent=v.answered.toLocaleString("en-US")+" / "+v.total.toLocaleString("en-US")+" MCQs completed"+(result.kind==="offline"?" · Offline":"");pct.textContent=v.percent+"%";fill.style.width=v.percent+"%"}},updateProgress(progress,tracking){for(const {entry,count,pct,fill} of rows){if(!entry.chapters.length)continue;const totals=entry.chapters.reduce((acc,c)=>{for(const t of progress.get(c.id)||[]){acc.total+=t.total;acc.done+=t.done}return acc},{total:0,done:0});count.textContent=(tracking?totals.done:"—")+"/"+totals.total+" MCQs";const percent=tracking&&totals.total?Math.round(totals.done/totals.total*100):null;pct.textContent=percent===null?"—":percent+"%";fill.style.width=(percent||0)+"%"}}};
 }
 async function showAuaYears(books,back=showHomeDashboard){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.dataset.view="book-chapters";content.replaceChildren();
  const view=el("div");content.append(view);addViewBack(view,back,"Back");view.append(el("h2","","AUA MCQ Review"),el("p","muted","Choose an annual chapter."));
+ const aggregate=makeBookProgress({auaBooks:books});view.append(aggregate.box);
  const loading=el("p","loading-placeholder","Loading annual chapters…");loading.setAttribute("role","status");view.append(loading);
  const sorted=[...books].sort((a,b)=>b.year-a.year);
  const entries=await Promise.all(sorted.map(async book=>{try{const r=await readPublishedChapters(book.id);return {book,chapters:r.data||[],error:r.error}}catch(error){return {book,chapters:[],error}}}));
@@ -1620,7 +1694,9 @@ async function showAuaYears(books,back=showHomeDashboard){
  if(entries.some(e=>e.error)){const retry=el("button","secondary","Retry unavailable years");retry.onclick=reopen;view.append(retry)}
  const chapters=entries.flatMap(e=>e.chapters);if(!chapters.length)return;
  const progressStatus=el("p","loading-placeholder","Loading progress…");progressStatus.setAttribute("role","status");view.append(progressStatus);
- const progressTask=(async()=>{try{const r=await loadTopicProgress(chapters);if(!view.isConnected)return;if(r.error){progressStatus.textContent="Progress unavailable.";return}ui.updateProgress(r.progress,r.tracking);progressStatus.remove()}catch(error){if(view.isConnected)progressStatus.textContent="Progress unavailable."}})();
+ const progressTask=(async()=>{try{const result=await readBookProgress();if(!view.isConnected)return;renderBookProgress(aggregate.box,aggregate.book,result);
+  if(result.rows){ui.updateBookProgress(result);progressStatus.remove();return}
+  const r=await loadTopicProgress(chapters);if(!view.isConnected)return;if(r.error){progressStatus.textContent="Progress unavailable.";return}ui.updateProgress(r.progress,r.tracking);progressStatus.remove()}catch(error){if(view.isConnected)progressStatus.textContent="Progress unavailable."}})();
  const resourcesTask=(async()=>{if(!navigator.onLine)return;try{const ids=chapters.map(c=>c.id);const {data,error}=await cachedPublicQuery("aua-annual-resources:"+ids.join(","),()=>db.from("resources").select("id,title,resource_type,file_url,chapter_id").in("chapter_id",ids).eq("is_published",true).order("created_at",{ascending:false}));if(!view.isConnected)return;if(error)throw error;if(data?.length){const section=el("section");section.append(el("h3","","Annual PDF Resources"));for(const r of [...data].sort((a,b)=>String(b.title).localeCompare(String(a.title))))section.append(renderPdfResourceCard(r));view.append(section)}}catch(error){if(view.isConnected)view.append(el("p","muted","Annual PDF resources unavailable."))}})();
  await Promise.allSettled([progressTask,resourcesTask]);
 }
@@ -1629,6 +1705,7 @@ async function loadChapters(bookId,title){
  activeBookId=bookId;activeBookTitle=title;leaveStudyArea();content.dataset.view="book-chapters";content.replaceChildren();
  const view=el("div");content.append(view);const backAction=chapterListBack;addViewBack(view,backAction,"Back");
  view.append(el("h2","",title+" — Chapters"),el("p","muted","Choose a chapter to practice. Completion is shown for each chapter."));
+ const bookProgress=makeBookProgress({id:bookId});view.append(bookProgress.box);const bookProgressTask=fillBookProgress([bookProgress]);
  const loading=el("p","loading-placeholder","Loading chapters…");loading.setAttribute("role","status");view.append(loading);
  try{
   const {data,error}=await readPublishedChapters(bookId);if(!view.isConnected)return;
@@ -1653,7 +1730,7 @@ async function loadChapters(bookId,title){
     if(pdfs?.length){const section=el("section");section.append(el("h3","","Chapter PDF Resources"));pdfs.forEach(r=>section.append(renderPdfResourceCard(r)));view.append(section)}
    }catch(error){if(view.isConnected)view.append(el("p","muted","Chapter PDF resources unavailable."))}
   })();
-  await Promise.allSettled([progressTask,resourceTask]);
+  await Promise.allSettled([progressTask,resourceTask,bookProgressTask]);
  }catch(error){if(view.isConnected){loading.textContent="Could not load chapters: "+(error.message||String(error));const retry=el("button","secondary","Retry");retry.onclick=()=>loadChapters(bookId,title);view.append(retry)}}
 }
 
@@ -1730,7 +1807,9 @@ async function showQuestionBank(){
  const {data:books,error}=await readPublishedBooks();
  if(error){content.append(el("p","status",error.message));return}
  if(!books?.length){content.append(el("p","muted","No published question sources are available."));return}
- groupStudySources(books).forEach(book=>{const card=el("div","item bank-book-card");card.append(el("h3","",book.title),el("p","muted",[book.author,book.edition].filter(Boolean).join(" · ")));const b=el("button","","Open chapters");b.onclick=()=>openStudySource(book,showQuestionBank);card.append(b);content.append(card)});
+ const progressCards=[];
+ groupStudySources(books).forEach(book=>{const card=el("div","item bank-book-card");card.append(el("h3","",book.title),el("p","muted",[book.author,book.edition].filter(Boolean).join(" · ")));const b=el("button","","Open chapters");b.onclick=()=>openStudySource(book,showQuestionBank);const progress=makeBookProgress(book);progressCards.push(progress);card.append(progress.box,b);content.append(card)});
+ await fillBookProgress(progressCards);
 }
 async function loadOfflineChapter(chapterId,title,focusQuestionId,returnAction,studyOptions={}){
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();content.replaceChildren();content.dataset.view="offline-mcq";
