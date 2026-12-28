@@ -1781,7 +1781,7 @@ async function loadChapterQuestions(chapterId,title,focusQuestionId=null,returnA
  if(!studentUser){showStudentLogin(()=>loadChapterQuestions(chapterId,title,focusQuestionId,returnAction,studyOptions));return}
  setWelcomeVisible(false);leaveStudyArea();hideCurrentBookmark();document.body.classList.add("mcq-focus-mode");content.replaceChildren();content.dataset.view="mcq";
  addViewBack(content,returnAction,"Back");
- const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));
+ const root=el("div","mcq-shell");root.append(el("h2","","MCQ Practice · "+title));if(!reviewMode)addFrcsEmqFigures(root,chapterId);
  const status=el("p","status","Loading published questions...");root.append(status);content.append(root);
  const {data:allQuestions,error}=await db.from("questions").select("id,chapter_id,question_text,explanation,topic,source_question_number,question_type").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number",{ascending:true,nullsFirst:false}).order("created_at");
  if(error){message(status,error.message,true);return}
@@ -1903,6 +1903,52 @@ const KELALIS_PRIVATE_BOOK_ID="7edb5b5f-ccfc-5804-8659-dc912b75e51a";
 const KELALIS_HELD_IDS=new Set(["4fe4b680-4666-5652-b250-5779b91db84b","b670dfdd-297a-58f3-a0f1-a87bf5d8ab3f"]);
 const KELALIS_FIGURE_IDS=new Set(["e1372ed3-4bb2-56e9-b32b-3318466e6bb5","78405eef-e3a1-5918-99a4-477cbe32cf67"]);
 // Inline figures are private, validated JPEGs used when no Storage upload is available.
+
+// FRCS source assets are read from RLS-protected Supabase tables, never from public GitHub files.
+const FRCS_EMQ_FIGURE_CHAPTERS=new Set(["496393f6-18ad-43a2-bb86-816cdf3b3ecf","acfb079b-14c1-4888-b527-96ea6fbe224d","a98c0a6f-6f7e-4cd7-839c-538389f8d588","1b38dbec-f122-4491-b360-e51f1191f721","e9aab2ad-9e75-4764-aea2-498e22c0b3d8","934c1284-ab39-4f17-9a0c-96801ed425b0","9e841e1d-7e0a-47df-acf2-089c9830432b","b9f673ba-2210-47da-883a-08ea9fce3017"]);
+function addFrcsEmqFigures(root,chapterId){
+ if(!FRCS_EMQ_FIGURE_CHAPTERS.has(chapterId))return;
+ const disclosure=el("details","mcq-notes"),body=el("div","");
+ disclosure.append(el("summary","","EMQ figures & tables · FRCS 2020"),body);root.append(disclosure);
+ let loaded=false;
+ disclosure.addEventListener("toggle",async()=>{
+  if(!disclosure.open||loaded)return;loaded=true;body.replaceChildren(el("p","status","Loading source figures…"));
+  try{
+   const {data:sets,error:setsError}=await db.from("emq_sets").select("id,title,source_question_number,instructions").eq("chapter_id",chapterId).eq("is_published",true).order("source_question_number");
+   if(setsError)throw setsError;if(!disclosure.isConnected)return;
+   if(!sets?.length){body.replaceChildren(el("p","muted","No published EMQ sets."));return}
+   const {data:assets,error:assetsError}=await db.from("frcs_emq_images").select("set_id,source_page,phase,sort_order,label,inline_image_data").in("set_id",sets.map(s=>s.id)).order("sort_order");
+   if(assetsError)throw assetsError;if(!disclosure.isConnected)return;
+   body.replaceChildren(el("p","muted","Original 2020 exam material; historical tables may not reflect current clinical guidance."));
+   const renderFigures=async(target,rows)=>{
+    for(const row of rows){const result=await resolveQuestionFigure(row);if(!target.isConnected)return;if(result.error||!result.data?.signedUrl){target.append(el("p","muted","Figure unavailable; please reload."));continue}
+     const figure=el("figure","mcq-source-figure"),img=el("img","mcq-original-image");img.src=result.data.signedUrl;img.alt=row.label;img.loading="lazy";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Enlarge "+row.label);
+     img.style.cssText="display:block;width:100%;height:auto;max-height:620px;object-fit:contain;margin:12px auto;border-radius:8px";img.onclick=()=>openStudyImage(img);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(img)}};
+     figure.append(img,el("figcaption","muted",row.label+" · printed page "+(row.source_page-15)+" (PDF "+row.source_page+")"));target.append(figure)
+    }
+   };
+   for(const set of sets){
+    const rows=(assets||[]).filter(a=>a.set_id===set.id);if(!rows.length)continue;
+    const group=el("details","mcq-notes"),panel=el("div","");
+    group.append(el("summary","","EMQ "+set.source_question_number+" · "+set.title),panel);body.append(group);
+    let rendered=false;group.addEventListener("toggle",async()=>{
+     if(!group.open||rendered)return;rendered=true;
+     panel.append(el("p","",set.instructions||"Choose the most appropriate option."));
+     const [options,items]=await Promise.all([db.from("emq_choices").select("choice_label,choice_text").eq("set_id",set.id).order("sort_order"),db.from("emq_items").select("item_number,item_text").eq("set_id",set.id).order("sort_order")]);
+     if(!panel.isConnected)return;
+     if(options.error||items.error){panel.append(el("p","muted","Question context could not be loaded."))}else{
+      const choices=el("ul","");for(const x of options.data||[])choices.append(el("li","",x.choice_label+" — "+x.choice_text));panel.append(choices);
+     }
+     await renderFigures(panel,rows.filter(r=>r.phase==="question"));if(!panel.isConnected)return;
+     if(items.data?.length){const prompts=el("div","");for(const x of items.data)prompts.append(el("p","",x.item_number+". "+x.item_text));panel.append(prompts)}
+     const answerRows=rows.filter(r=>r.phase==="explanation");if(answerRows.length){const answers=el("details","mcq-notes"),aBody=el("div","");answers.append(el("summary","","Show explanation figures & tables"),aBody);panel.append(answers);let shown=false;answers.addEventListener("toggle",()=>{if(answers.open&&!shown){shown=true;renderFigures(aBody,answerRows)}})}
+    });
+   }
+   if(!assets?.length)body.append(el("p","muted","No source figures for this chapter."));
+  }catch(error){loaded=false;body.replaceChildren(el("p","status","Could not load EMQ figures. Close and open this panel to retry."));console.warn(error?.message||error)}
+ });
+}
+
 async function resolveQuestionFigure(row){
  const inline=row.inline_image_data;
  if(typeof inline==="string"&&inline.length<=1000000&&/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]*={0,2}$/.test(inline))return {data:{signedUrl:inline},error:null};
@@ -1917,7 +1963,7 @@ async function renderAnswerFigures(container,questionId){
   for(const row of data){
    const result=await resolveQuestionFigure(row);if(!container.isConnected)return;
    if(result.error||!result.data?.signedUrl)continue;
-   const img=el("img","mcq-original-image");img.src=result.data.signedUrl;img.alt="Original explanation appendix"+(row.source_page?" (PDF page "+row.source_page+")":"");img.loading="lazy";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Enlarge explanation figure");img.style.cssText="display:block;width:100%;height:auto;object-fit:contain;margin:12px auto;border-radius:8px";img.onclick=()=>openStudyImage(img);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(img)}};container.append(img);
+   const img=el("img","mcq-original-image");img.src=result.data.signedUrl;img.alt="Original explanation appendix"+(row.source_page?" (PDF page "+row.source_page+")":"");img.loading="lazy";img.tabIndex=0;img.setAttribute("role","button");img.setAttribute("aria-label","Enlarge explanation figure");img.style.cssText="display:block;width:100%;height:auto;object-fit:contain;margin:12px auto;border-radius:8px";img.onclick=()=>openStudyImage(img);img.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openStudyImage(img)}};container.append(img);if(row.storage_path.startsWith("rafique-explanation/frcs2020/"))container.append(el("figcaption","muted","FRCS 2020 original explanation · printed page "+(row.source_page-15)+" (PDF "+row.source_page+"). Historical exam content; verify current guidance."));
   }
   container.hidden=!container.childElementCount;
  }catch(e){console.warn("Explanation attachment unavailable:",e?.message||e)}
