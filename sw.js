@@ -1,25 +1,23 @@
 const CACHE_PREFIX = "uroexpert-pwa-";
-const CACHE_NAME = CACHE_PREFIX + "v88";
-const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./study-plan.js", "./chapter-review.js", "./chapter-retake.js", "./app-navigation.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon.svg?v=71", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
-const CDN_ASSETS = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"];
+const CACHE_NAME = CACHE_PREFIX + "v89";
+const APP_SHELL = ["./", "./index.html", "./mock-exam.js", "./analytics.js", "./study-plan.js", "./chapter-review.js", "./chapter-retake.js", "./app-navigation.js", "./supabase-2.121.0.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon.svg?v=71", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png"];
+const CDN_ASSETS = [];
 
 self.addEventListener("install", event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
-    await Promise.all(APP_SHELL.map(async path => {
-      try {
-        const response = await fetch(path, {cache:"reload"});
-        if (response.ok) await cache.put(path, response);
-      } catch (_) {}
+    // Do not activate a partly downloaded shell or delete the previous working one.
+    const required = APP_SHELL.filter(path => path === "./index.html" || path.endsWith(".js"));
+    await Promise.all([...required,...CDN_ASSETS].map(async path => {
+      const response = await fetch(path, {cache:"reload"});
+      if (!response.ok) throw new Error("Offline shell unavailable: " + path);
+      await cache.put(path, response);
     }));
-    await Promise.all(CDN_ASSETS.map(async url => {
-      try {
-        const response = await fetch(url, {mode:"cors", cache:"reload"});
-        if (response.ok) await cache.put(url, response);
-      } catch (_) {}
+    await Promise.all(APP_SHELL.filter(path=>!required.includes(path)).map(async path => {
+      try { const response = await fetch(path, {cache:"reload"}); if(response.ok)await cache.put(path,response); }catch{}
     }));
+    await self.skipWaiting();
   })());
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", event => {
