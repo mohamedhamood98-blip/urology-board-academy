@@ -1,6 +1,12 @@
 /* Chapter Review — source-attributed, account-authenticated, read-only. */
 "use strict";
 async function readChapterReviewPoints(chapterId){
+ const pkg=await savedCatalog(),owner=offlineLocalUser()?.id;
+ if(pkg?.chapters.some(c=>c.id===chapterId)&&owner===pkg.ownerId){
+  const rows=await offlineStageGet(savedReviewKey(owner,chapterId)).catch(()=>null);
+  if(Array.isArray(rows)&&offlineLocalUser()?.id===owner)return rows.sort((a,b)=>a.point_number-b.point_number);
+  if(!isOnline())throw Error("Chapter Review is not cached yet. The MCQ result is still available.");
+ }
  const {data,error}=await db.from("chapter_review_points").select("id,chapter_id,point_number,review_text,source_reference").eq("chapter_id",chapterId).eq("is_published",true).order("point_number");
  if(error)throw error;
  return Array.isArray(data)?data.filter(p=>p.chapter_id===chapterId&&typeof p.review_text==="string"&&p.review_text.trim()).sort((a,b)=>a.point_number-b.point_number):[];
@@ -61,7 +67,7 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
  view.append(el("h2","analytics-title","Chapter Review"),el("h3","",title),el("p","muted","Study the source review points. These are educational material; check current guidelines for clinical decisions."));
  const status=el("p","muted","Loading Chapter Review…");status.setAttribute("role","status");view.append(status);
  try{
-  const user=await getVerifiedStudent();if(!view.isConnected)return;
+  const user=await getResumeUser();if(!view.isConnected)return;
   if(!user){status.textContent=navigator.onLine?"Sign in to read Chapter Review.":"Connect to the internet to read Chapter Review.";if(navigator.onLine)view.append(chapterReviewButton("Sign in",()=>showStudentLogin(()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)), ""));return}
   const points=loadedPoints??await readChapterReviewPoints(chapterId);if(!view.isConnected)return;
   status.textContent=points.length?points.length+" review points":"No source review points are published for this chapter.";
@@ -74,12 +80,12 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
   view.append(chapterReviewButton("Review Incorrect MCQs",()=>openChapterMistakeReview(chapterId,title,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points))));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
   if(backToChapters)view.append(chapterReviewButton("Back to chapters",backToChapters,""));
- }catch(error){if(view.isConnected){status.textContent="Chapter Review unavailable: "+(error?.message||String(error));view.append(chapterReviewButton("Retry",()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)))}}
+ }catch(error){if(view.isConnected){status.textContent="Chapter Review unavailable: "+(error?.message||String(error));view.append(chapterReviewButton("Finish",()=>showChapterResults(chapterId,title,backToQuestions,backToChapters),"chapter-finish-button"),chapterReviewButton("Retry",()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)))}}
 }
 
 /* Resolve the next published chapter in the same order as the study catalog. */
 async function findNextPublishedChapter(chapterId){
- const {data:current,error:currentError}=await db.from("chapters").select("id,book_id").eq("id",chapterId).eq("is_published",true).maybeSingle();
+ const pkg=await preferredCatalog();const {data:current,error:currentError}=pkg?{data:pkg.chapters.find(c=>c.id===chapterId),error:null}:await db.from("chapters").select("id,book_id").eq("id",chapterId).eq("is_published",true).maybeSingle();
  if(currentError)throw currentError;
  if(!current?.book_id)throw new Error("Current chapter is unavailable.");
  const [chapterResult,bookResult]=await Promise.all([readPublishedChapters(current.book_id),readPublishedBooks()]);
@@ -140,11 +146,21 @@ async function showChapterResults(chapterId,title,backToQuestions,backToChapters
  const status=el("p","muted","Loading your chapter result…");status.setAttribute("role","status");view.append(status);
  const retry=()=>showChapterResults(chapterId,title,backToQuestions,backToChapters,backToReview);
  try{
-  const user=await getVerifiedStudent();if(!view.isConnected)return;
+  const user=await getResumeUser();if(!view.isConnected)return;
   if(!user){status.textContent=navigator.onLine?"Sign in to see your chapter result.":"Connect to the internet to see your recorded result.";if(navigator.onLine)view.append(chapterReviewButton("Sign in",()=>showStudentLogin(retry),""));return}
-  const {data,error}=await db.rpc("uroexpert_analytics",{p_days:0});if(error)throw error;if(!view.isConnected)return;
-  if(!data||!Array.isArray(data.chapters))throw new Error("Unexpected analytics response.");
-  const result=chapterResultMetrics(data.chapters.find(c=>c.chapter_id===chapterId));
+  const pkg=await savedCatalog();let result,local=false;
+  if(pkg?.chapters.some(c=>c.id===chapterId)&&pkg.ownerId===user.id){
+   const ids=pkg.questions.filter(q=>q.chapter_id===chapterId).map(q=>q.id);
+   const rows=await cachedChapterHistory(user.id,chapterId,ids,false);
+   result=chapterResultMetrics({total:ids.length,attempted:rows.length,correct:rows.filter(r=>r.is_correct===true).length});
+   local=true;
+  }else{
+   const {data,error}=await db.rpc("uroexpert_analytics",{p_days:0});if(error)throw error;
+   if(!data||!Array.isArray(data.chapters))throw new Error("Unexpected analytics response.");
+   result=chapterResultMetrics(data.chapters.find(c=>c.chapter_id===chapterId));
+  }
+  if(!view.isConnected||local&&offlineLocalUser()?.id!==user.id)return;
+  if(local)view.append(el("p","muted","Result uses saved answers on this device; account history refreshes when connected."));
   if(!result||result.total===0){status.textContent="This chapter has no published MCQs to score."}
   else{
    status.textContent=result.answered+" of "+result.total+" questions answered.";
@@ -157,7 +173,7 @@ async function showChapterResults(chapterId,title,backToQuestions,backToChapters
    wrong.disabled=result.incorrect===0;view.append(wrong);
    if(result.incorrect===0)view.append(el("p","muted","No incorrectly answered MCQs to review."));
   }
-  if(result&&result.total>0&&typeof showChapterRetake==="function")view.append(chapterReviewButton("Retake Chapter",()=>showChapterRetake(chapterId,title,retry),"chapter-finish-button"));
+  if(result&&result.total>0&&typeof showChapterRetake==="function"&&isOnline())view.append(chapterReviewButton("Retake Chapter",()=>showChapterRetake(chapterId,title,retry),"chapter-finish-button"));
   if(backToQuestions)view.append(chapterReviewButton("Back to MCQs",backToQuestions));
   if(backToReview)view.append(chapterReviewButton("Back to Chapter Review",backToReview));
   if(backToChapters)await appendNextChapterButton(view,chapterId,backToChapters);
