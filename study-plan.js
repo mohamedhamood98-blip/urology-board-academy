@@ -16,9 +16,20 @@ function dailyGoalMetrics(target,attempts){
  return {target,done:n,remaining:Math.max(0,target-n),percent:Math.min(100,Math.floor(100*n/target)),achieved:n>=target};
 }
 async function readDailyGoal(){
- const {data,error}=await db.rpc("uroexpert_daily_goal");if(error)throw error;
- if(!data||planDayNumber(data.today)===null||!Array.isArray(data.daily))throw new Error("Unexpected daily progress response.");
- return data;
+ const owner=offlineLocalUser()?.id;
+ if(isOnline()){
+  try{if(owner)await syncOfflineAnswers();const {data,error}=await db.rpc("uroexpert_daily_goal");if(error)throw error;
+   if(!data||planDayNumber(data.today)===null||!Array.isArray(data.daily))throw new Error("Unexpected daily progress response.");
+   return data;
+  }catch(e){if(!owner)throw e}
+ }
+ if(!owner)throw Error("Sign in first.");
+ const baghdadDay=at=>{const parts=Object.fromEntries(new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Baghdad",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(at).map(p=>[p.type,p.value]));return parts.year+"-"+parts.month+"-"+parts.day};
+ const today=baghdadDay(new Date()),byDay=new Map();
+ const cached=await offlineStageGet("study-daily-history-v1:"+owner).catch(()=>[])||[];for(const row of cached)if(typeof row.day==="string"&&Array.isArray(row.ids))byDay.set(row.day,new Set(row.ids));
+ for(const row of await getLocalAnswerRecords(owner)){if(!row.answered_at||row.sync_status==="rejected")continue;const day=baghdadDay(new Date(row.answered_at));if(!byDay.has(day))byDay.set(day,new Set());byDay.get(day).add(row.question_id)}
+ if(offlineLocalUser()?.id!==owner)throw Error("Account changed.");
+ return {today,daily:Array.from(byDay,([day,ids])=>({day,attempts:ids.size})).sort((a,b)=>a.day.localeCompare(b.day)),local:true};
 }
 function planButton(label,cls,callback){const b=el("button",cls,label);b.type="button";b.onclick=callback;return b}
 function renderDailyProgress(card,config,data,showDetails=true){
@@ -27,12 +38,13 @@ function renderDailyProgress(card,config,data,showDetails=true){
  const count=el("div","daily-goal-count");count.append(el("strong","",String(m.done)),el("span","muted"," / "+m.target+" MCQs"));card.append(count);
  const track=el("div","daily-goal-track"),fill=el("span");track.setAttribute("role","progressbar");track.setAttribute("aria-label","Daily MCQ target");track.setAttribute("aria-valuemin","0");track.setAttribute("aria-valuemax",String(m.target));track.setAttribute("aria-valuenow",String(Math.min(m.done,m.target)));track.setAttribute("aria-valuetext",m.done+" of "+m.target+" questions answered");fill.style.width=m.percent+"%";track.append(fill);card.append(track);
  card.append(el("p",m.achieved?"daily-goal-achieved":"muted",m.achieved?"✓ Daily goal achieved!":m.remaining+" MCQs remaining today."));
+ if(data.local)card.append(el("p","muted","Saved progress on this device; account-wide count updates when connected."));
  if(showDetails)card.append(el("p","muted","Study freely from any book or chapter. Counts recorded study questions across all sources, once per question per day."),planButton("Edit daily goal","secondary",showStudyPlan));
 }
 async function showDailyGoalCard(card){
  card.append(el("h3","","Today's Progress"),el("p","muted","Loading daily progress…"));
  try{
-  const user=await getVerifiedStudent();if(!card.isConnected)return;
+  const user=await getResumeUser();if(!card.isConnected)return;
   if(!user){card.replaceChildren(el("h3","","Today's Progress"),el("p","muted",navigator.onLine?"Sign in to see your daily MCQ goal.":"Connect to the internet to see your recorded goal."));if(navigator.onLine)card.append(planButton("Sign in","secondary",()=>showStudentLogin(showHomeDashboard)));return}
   const data=await readDailyGoal();if(!card.isConnected)return;
   renderDailyProgress(card,planConfiguration(user.id),data);
@@ -50,7 +62,7 @@ async function showStudyPlan(){
  view.append(el("h2","analytics-title","My Board Study Plan"),el("p","muted","Set your daily MCQ target. Choose any source without a fixed chapter or time limit."));
  const status=el("p","muted","Loading your daily progress…");status.setAttribute("role","status");view.append(status);
  try{
-  const user=await getVerifiedStudent();if(!view.isConnected)return;
+  const user=await getResumeUser();if(!view.isConnected)return;
   if(!user){status.textContent=navigator.onLine?"Sign in to set your personal MCQ goal.":"Connect to the internet to view your plan.";if(navigator.onLine)view.append(planButton("Sign in","",()=>showStudentLogin(showStudyPlan)));return}
   const data=await readDailyGoal();if(!view.isConnected)return;
   status.textContent="Daily progress uses Baghdad time. Your goal is saved on this device.";
