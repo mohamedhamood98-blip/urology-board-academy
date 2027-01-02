@@ -4,12 +4,14 @@ async function readChapterReviewPoints(chapterId){
  const pkg=await savedCatalog(),owner=offlineLocalUser()?.id;
  if(pkg?.chapters.some(c=>c.id===chapterId)&&owner===pkg.ownerId){
   const rows=await offlineStageGet(savedReviewKey(owner,chapterId)).catch(()=>null);
-  if(Array.isArray(rows)&&offlineLocalUser()?.id===owner)return rows.sort((a,b)=>a.point_number-b.point_number);
+  if(!isOnline()&&Array.isArray(rows)&&offlineLocalUser()?.id===owner)return rows.sort((a,b)=>a.point_number-b.point_number);
   if(!isOnline())throw Error("Chapter Review is not cached yet. The MCQ result is still available.");
  }
  const {data,error}=await db.from("chapter_review_points").select("id,chapter_id,point_number,review_text,source_reference").eq("chapter_id",chapterId).eq("is_published",true).order("point_number");
  if(error)throw error;
- return Array.isArray(data)?data.filter(p=>p.chapter_id===chapterId&&typeof p.review_text==="string"&&p.review_text.trim()).sort((a,b)=>a.point_number-b.point_number):[];
+ const points=Array.isArray(data)?data.filter(p=>p.chapter_id===chapterId&&typeof p.review_text==="string"&&p.review_text.trim()).sort((a,b)=>a.point_number-b.point_number):[];
+ if(pkg?.chapters.some(c=>c.id===chapterId)&&owner===pkg.ownerId&&offlineLocalUser()?.id===owner)await offlineStageWrite([[savedReviewKey(owner,chapterId),points]]).catch(console.warn);
+ return points;
 }
 function openChapterMistakeReview(chapterId,title,back){
  return loadChapterQuestions(chapterId,title,null,back,{incorrectOnly:true});
@@ -31,6 +33,8 @@ function chapterReviewStudyGroups(chapterId,points){
   ["Urethral trauma",28,31]
  ].map(([title,first,last])=>({title,points:points.slice(first-1,last)}));
 }
+function isHighYieldReviewPoint(point){return typeof point.source_reference==="string"&&point.source_reference.startsWith("High-Yield Review (editorial) | ");}
+function splitChapterReviewPoints(points){return {original:points.filter(p=>!isHighYieldReviewPoint(p)),highYield:points.filter(isHighYieldReviewPoint)};}
 function renderChapterReviewList(points,showSources=true){
  const list=el("ol","chapter-review-list");
  for(const point of points){
@@ -70,11 +74,18 @@ async function showChapterReview(chapterId,title,backToQuestions,backToChapters,
   const user=await getResumeUser();if(!view.isConnected)return;
   if(!user){status.textContent=navigator.onLine?"Sign in to read Chapter Review.":"Connect to the internet to read Chapter Review.";if(navigator.onLine)view.append(chapterReviewButton("Sign in",()=>showStudentLogin(()=>showChapterReview(chapterId,title,backToQuestions,backToChapters)), ""));return}
   const points=loadedPoints??await readChapterReviewPoints(chapterId);if(!view.isConnected)return;
-  status.textContent=points.length?points.length+" review points":"No source review points are published for this chapter.";
-  if(points.length){
-   const groups=chapterReviewStudyGroups(chapterId,points);
-   if(groups)renderOrganizedChapterReview(view,points,groups);
-   else view.append(renderChapterReviewList(points));
+  const {original,highYield}=splitChapterReviewPoints(points);
+  status.textContent=original.length?original.length+" original review points":"No original Chapter Review section is published for this chapter.";
+  if(original.length){
+   if(highYield.length)view.append(el("h3","chapter-review-group-title","Original Chapter Review"));
+   const groups=chapterReviewStudyGroups(chapterId,original);
+   if(groups)renderOrganizedChapterReview(view,original,groups);
+   else view.append(renderChapterReviewList(original));
+  }
+  if(highYield.length){
+   const section=el("section","chapter-review-group");
+   section.append(el("h3","chapter-review-group-title","High-Yield Review"),el("p","muted chapter-review-editorial","Additional editorial study summary derived from the supplied chapter; not verbatim textbook review or independently updated clinical guidance."),renderChapterReviewList(highYield.map((p,i)=>({...p,point_number:i+1}))));
+   view.append(section);
   }
   view.append(chapterReviewButton("Finish",()=>showChapterResults(chapterId,title,backToQuestions,backToChapters,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points)),"chapter-finish-button"));
   view.append(chapterReviewButton("Review Incorrect MCQs",()=>openChapterMistakeReview(chapterId,title,()=>showChapterReview(chapterId,title,backToQuestions,backToChapters,points))));
