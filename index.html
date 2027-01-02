@@ -1135,14 +1135,14 @@ async function showOfflineStatus(){
  }catch(error){if(!offlineDownloadInProgress)s.textContent="Offline storage unavailable: "+(error?.message||String(error))}
 }
 async function verifyOfflineShell(){
- try{const cache=await caches.open("uroexpert-pwa-v92");const required=["./index.html","./supabase-2.121.0.js","./mock-exam.js","./analytics.js","./study-plan.js","./chapter-review.js","./chapter-retake.js","./app-navigation.js"];return Boolean(navigator.serviceWorker?.controller)&&(await Promise.all(required.map(path=>cache.match(path)))).every(Boolean)}catch{return false}
+ try{const cache=await caches.open("uroexpert-pwa-v94");const required=["./index.html","./supabase-2.121.0.js","./mock-exam.js","./analytics.js","./study-plan.js","./chapter-review.js","./chapter-retake.js","./app-navigation.js"];return Boolean(navigator.serviceWorker?.controller)&&(await Promise.all(required.map(path=>cache.match(path)))).every(Boolean)}catch{return false}
 }
 function savedReviewKey(owner,chapterId){return "study-review-v1:"+owner+":"+chapterId}
 let reviewDownloadRunning=false;
 async function cacheSavedReviews(pkg){
  const owner=offlineLocalUser()?.id;if(!pkg||pkg.partial||pkg.ownerId!==owner||!isOnline()||reviewDownloadRunning)return;
  const version=pkg.imageGeneration||pkg.version||"legacy";
- const marker="study-review-generation-v1:"+owner;
+ const marker="study-review-generation-v2:"+owner;
  if(await offlineStageGet(marker)===version)return;
  reviewDownloadRunning=true;
  try{
@@ -1818,7 +1818,7 @@ async function getPublishedPdfCatalog(owner){
 function formatPdfBytes(n){return Number.isFinite(n)?(n/1024/1024).toFixed(1)+" MB":"Unknown size"}
 async function ensureOfflinePdfAssets(){
  if(!("caches" in window)||!("serviceWorker" in navigator))throw Error("Offline PDF viewer is not supported in this browser.");
- const cache=await caches.open("uroexpert-pwa-v92");
+ const cache=await caches.open("uroexpert-pwa-v94");
  for(const path of OFFLINE_PDF_READER_ASSETS){let cached=await cache.match(path);if(!cached){if(!navigator.onLine)throw Error("Connect once to prepare the offline PDF viewer.");let response=await fetch(path,{cache:"reload"});if(!response.ok)throw Error("PDF viewer file could not be saved.");await cache.put(path,response)}}
  await ensureAuaPdfJs();
 }
