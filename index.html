@@ -1108,7 +1108,7 @@ async function downloadOfflineLibrary(){
   const shellReady=await verifyOfflineShell();
    if(status)status.textContent="MCQs saved · "+summary+" · checking review and PDF content…";
    await downloadOfflinePdfFigures(pkg);
-   let reviewReady=false;try{await cacheSavedReviews(pkg);reviewReady=(await offlineStageGet("study-review-generation-v1:"+owner))===(pkg.imageGeneration||pkg.version||"legacy")}catch(e){console.warn(e)}
+   let reviewReady=false;try{await cacheSavedReviews(pkg);reviewReady=(await offlineStageGet("study-review-generation-v2:"+owner))===(pkg.imageGeneration||pkg.version||"legacy")}catch(e){console.warn(e)}
    const docs=await getPublishedPdfCatalog(owner);let savedDocs=0;
    for(const doc of docs.filter(d=>!d.unlisted)){if(!isOnline()||offlineLocalUser()?.id!==owner)break;
     if(status)status.textContent="Saving original PDFs · "+savedDocs+"/"+docs.filter(d=>!d.unlisted).length+" · "+doc.title;
